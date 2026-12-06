@@ -53,6 +53,8 @@ class AppColors {
   static const Color lightTextPrimary = Color(0xFF1A1224);
   static const Color lightTextSecondary = Color(0xFF736980);
   static const Color lightTextMuted = Color(0xFF9D94A8);
+  static const Color darkText = lightTextPrimary;
+  static const Color lightText = darkTextPrimary;
 
   // Status Colors
   static const Color success = Color(0xFF34A853);

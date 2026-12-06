@@ -4,7 +4,9 @@ class MockApiInterceptor extends Interceptor {
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
     // Never mock auth endpoints - let real server responses and errors pass directly to the app!
-    if (err.requestOptions.path.contains('/auth/')) {
+    if (err.requestOptions.path.contains('/auth/') ||
+        err.requestOptions.path.contains('/forgot-password') ||
+        err.requestOptions.path.contains('/reset-password')) {
       return handler.next(err);
     }
 

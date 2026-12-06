@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:modeef/core/network/api_endpoints.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/locale_provider.dart';
 import '../../../core/utils/share_helper.dart';
@@ -62,9 +63,9 @@ class _DestinationDetailScreenState
   String _getCityBanner(int id) {
     switch (id) {
       case 1:
-        return 'https://staging.modeef-e.com/uploads/0000/6/2026/06/03/1395849838834267800-jpg-webp.jpg';
+        return '${ApiEndpoints.baseUrlB}/uploads/0000/6/2026/06/03/1395849838834267800-jpg-webp.jpg';
       case 2:
-        return 'https://staging.modeef-e.com/uploads/0000/6/2026/06/03/almzarat-aldyny.jpg';
+        return '${ApiEndpoints.baseUrlB}/uploads/0000/6/2026/06/03/almzarat-aldyny.jpg';
       case 3:
         return 'https://images.unsplash.com/photo-1590073844006-33379778ae09?w=800&q=80';
       case 4:
@@ -122,7 +123,15 @@ class _DestinationDetailScreenState
             leading: Padding(
               padding: const EdgeInsets.all(8.0),
               child: GestureDetector(
-                onTap: () => context.pop(),
+                onTap: () {
+                  if (Navigator.of(context).canPop()) {
+                    Navigator.of(context).pop();
+                  } else if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go('/home');
+                  }
+                },
                 child: Container(
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.45),

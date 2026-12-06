@@ -1,3 +1,5 @@
+import 'package:modeef/core/network/api_endpoints.dart';
+
 import '../../../../core/utils/html_utils.dart';
 
 class ProductSpecification {
@@ -34,9 +36,24 @@ class ProductModel {
   final String? stockStatus;
   final bool inStock;
   final int quantity;
+  final int stockQuantity;
   final List<String> gallery;
   final List<ProductSpecification> specifications;
   final List<ProductModel> related;
+
+  bool get isShopProduct {
+    final cat = category.toLowerCase().trim();
+    if (cat == 'tour' ||
+        cat == 'experience' ||
+        cat == 'event' ||
+        cat == 'museum' ||
+        cat == 'car' ||
+        cat == 'guide' ||
+        cat == 'hotel') {
+      return false;
+    }
+    return true;
+  }
 
   const ProductModel({
     required this.id,
@@ -54,7 +71,8 @@ class ProductModel {
     this.sku,
     this.stockStatus,
     this.inStock = true,
-    this.quantity = 10,
+    this.quantity = 1,
+    this.stockQuantity = 10,
     this.gallery = const [],
     this.specifications = const [],
     this.related = const [],
@@ -77,6 +95,7 @@ class ProductModel {
     String? stockStatus,
     bool? inStock,
     int? quantity,
+    int? stockQuantity,
     List<String>? gallery,
     List<ProductSpecification>? specifications,
     List<ProductModel>? related,
@@ -98,6 +117,7 @@ class ProductModel {
       stockStatus: stockStatus ?? this.stockStatus,
       inStock: inStock ?? this.inStock,
       quantity: quantity ?? this.quantity,
+      stockQuantity: stockQuantity ?? this.stockQuantity,
       gallery: gallery ?? this.gallery,
       specifications: specifications ?? this.specifications,
       related: related ?? this.related,
@@ -177,10 +197,10 @@ class ProductModel {
       chosenImg = gal.first;
     } else if (titleStr.contains('تمر') || titleStr.contains('عجوة')) {
       chosenImg =
-          'https://staging.modeef-e.com/uploads/0000/6/2026/06/13/59d5a114-b797-46a0-ab4b-105e3d06f637.jpg';
+          '${ApiEndpoints.baseUrlB}/uploads/0000/6/2026/06/13/59d5a114-b797-46a0-ab4b-105e3d06f637.jpg';
     } else if (titleStr.contains('عسل') || titleStr.contains('سدرة')) {
       chosenImg =
-          'https://staging.modeef-e.com/uploads/0000/6/2026/06/13/e1cca3ea-806b-4c5b-8cd4-fd5ce5135344.jpg';
+          '${ApiEndpoints.baseUrlB}/uploads/0000/6/2026/06/13/e1cca3ea-806b-4c5b-8cd4-fd5ce5135344.jpg';
     } else if (titleStr.contains('مبخرة') || titleStr.contains('بخور')) {
       chosenImg =
           'https://img-1.kwcdn.com/product/open/5cd147b6fecf4561bbaf3b0ca50ea400-goods.jpeg?imageView2/2/w/500/q/80/format/avif';
@@ -252,7 +272,8 @@ class ProductModel {
       inStock: json['in_stock'] == true ||
           json['stock_status'] == 'in' ||
           (json['quantity'] is int && (json['quantity'] as int) > 0),
-      quantity: json['quantity'] is int
+      quantity: 1,
+      stockQuantity: json['quantity'] is int
           ? json['quantity'] as int
           : int.tryParse(json['quantity']?.toString() ?? '10') ?? 10,
       gallery: gal.isNotEmpty ? gal : [chosenImg],

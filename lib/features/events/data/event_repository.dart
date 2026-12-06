@@ -125,6 +125,12 @@ class EventItemModel {
           .whereType<Map<String, dynamic>>()
           .map((e) => ExtraPriceModel.fromJson(e))
           .toList();
+    } else if (map['extra_price'] is Map) {
+      extras = (map['extra_price'] as Map)
+          .values
+          .whereType<Map<String, dynamic>>()
+          .map((e) => ExtraPriceModel.fromJson(e))
+          .toList();
     }
 
     return EventItemModel(

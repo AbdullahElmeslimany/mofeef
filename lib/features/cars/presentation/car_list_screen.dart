@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/locale_provider.dart';
+import '../../../core/widgets/saudi_riyal_symbol.dart';
 import '../data/car_repository.dart';
 
 class CarListScreen extends ConsumerWidget {
@@ -29,8 +30,18 @@ class CarListScreen extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new, color: textPrimary, size: 20),
-          onPressed: () => context.pop(),
+          icon: Icon(
+            isAr ? Icons.arrow_back_ios_new_rounded : Icons.arrow_back_ios_new_rounded,
+            color: textPrimary,
+            size: 20,
+          ),
+          onPressed: () {
+            if (Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            } else {
+              context.go('/home');
+            }
+          },
         ),
         title: Text(
           isAr ? 'تأجير السيارات الفاخرة' : 'Luxury Car Rentals',
@@ -162,7 +173,7 @@ class CarListScreen extends ConsumerWidget {
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
+                                    CurrencyText(
                                       car.pricePerDay,
                                       style: GoogleFonts.cairo(
                                         fontSize: 15,
@@ -182,13 +193,21 @@ class CarListScreen extends ConsumerWidget {
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: AppColors.primaryMauve,
                                       foregroundColor: Colors.white,
-                                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 14, vertical: 4),
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(12)),
                                     ),
                                     onPressed: () => context.push('/car/${car.id}'),
-                                    child: Text(
-                                      isAr ? 'احجز الآن' : 'Book Now',
-                                      style: GoogleFonts.cairo(fontSize: 12.5, fontWeight: FontWeight.bold),
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        isAr ? 'احجز الآن' : 'Book Now',
+                                        style: GoogleFonts.cairo(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.bold,
+                                            height: 1.25),
+                                      ),
                                     ),
                                   ),
                                 ),

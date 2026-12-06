@@ -76,7 +76,7 @@ class GuideRepositoryImpl implements GuideRepository {
             avatar.isNotEmpty &&
             !avatar.contains('via.placeholder'))
         ? avatar
-        : 'https://staging.modeef-e.com/themes/mytravel/images/guide-default.jpg';
+        : '${ApiEndpoints.baseUrlB}/themes/mytravel/images/guide-default.jpg';
 
     final idStr =
         map['uuid']?.toString() ?? map['id']?.toString() ?? fallbackId ?? '0';

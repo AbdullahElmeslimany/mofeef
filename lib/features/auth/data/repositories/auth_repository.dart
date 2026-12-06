@@ -1,3 +1,5 @@
+import 'dart:developer';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/errors/failure.dart';
@@ -12,9 +14,34 @@ abstract class AuthRepository {
   Future<void> updateProfile(Map<String, dynamic> data);
   Future<void> changePassword(String currentPassword, String newPassword);
   Future<void> logout();
+  Future<void> clearSession();
   Future<void> deleteAccount();
   Future<void> forgotPassword(String email);
+  Future<void> resetPassword({
+    required String email,
+    required String token,
+    required String password,
+    required String passwordConfirmation,
+  });
   Future<String> resendVerificationEmail(String email);
+  Future<Map<String, dynamic>> sendOtp({
+    required String phone,
+    required String purpose,
+  });
+  Future<UserModel> loginWithPhone({
+    required String phone,
+    required String code,
+    String deviceName = 'flutter-mobile',
+  });
+  Future<UserModel> registerWithPhone({
+    required String phone,
+    required String code,
+    required String firstName,
+    required String lastName,
+    String? email,
+    int term = 1,
+    String deviceName = 'flutter-mobile',
+  });
   Future<String?> getSavedToken();
   Future<UserModel?> getSavedUser();
   Future<void> saveUser(UserModel user);
@@ -30,11 +57,11 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<UserModel> login(String email, String password) async {
     try {
       final user = await _remoteDataSource.login(email, password);
-      final storage = _ref.read(secureStorageProvider);
+      final authStorage = _ref.read(safeAuthStorageProvider);
       if (user.token != null && user.token!.isNotEmpty) {
-        await storage.write(key: 'auth_token', value: user.token!);
+        await authStorage.writeToken(user.token!);
       }
-      await storage.write(key: 'user_profile', value: user.toJsonString());
+      await authStorage.writeProfile(user.toJsonString());
       return user;
     } on Failure {
       rethrow;
@@ -46,12 +73,93 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<UserModel> register(Map<String, dynamic> data) async {
     try {
+      final authStorage = _ref.read(safeAuthStorageProvider);
+      // Clean up any stale or invalid token first
+      await authStorage.clearSession();
+
       final user = await _remoteDataSource.register(data);
-      final storage = _ref.read(secureStorageProvider);
+
+      // If the register endpoint returned a token directly, persist it
       if (user.token != null && user.token!.isNotEmpty) {
-        await storage.write(key: 'auth_token', value: user.token!);
+        await authStorage.writeToken(user.token!);
+        await authStorage.writeProfile(user.toJsonString());
       }
-      await storage.write(key: 'user_profile', value: user.toJsonString());
+
+      return user;
+    } on Failure {
+      rethrow;
+    } on DioException catch (e) {
+      throw ServerFailure.fromDioException(e);
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>> sendOtp({
+    required String phone,
+    required String purpose,
+  }) async {
+    try {
+      return await _remoteDataSource.sendOtp(phone: phone, purpose: purpose);
+    } on Failure {
+      rethrow;
+    } on DioException catch (e) {
+      throw ServerFailure.fromDioException(e);
+    }
+  }
+
+  @override
+  Future<UserModel> loginWithPhone({
+    required String phone,
+    required String code,
+    String deviceName = 'flutter-mobile',
+  }) async {
+    try {
+      final user = await _remoteDataSource.loginWithPhone(
+        phone: phone,
+        code: code,
+        deviceName: deviceName,
+      );
+      final authStorage = _ref.read(safeAuthStorageProvider);
+      if (user.token != null && user.token!.isNotEmpty) {
+        await authStorage.writeToken(user.token!);
+      }
+      await authStorage.writeProfile(user.toJsonString());
+      return user;
+    } on Failure {
+      rethrow;
+    } on DioException catch (e) {
+      throw ServerFailure.fromDioException(e);
+    }
+  }
+
+  @override
+  Future<UserModel> registerWithPhone({
+    required String phone,
+    required String code,
+    required String firstName,
+    required String lastName,
+    String? email,
+    int term = 1,
+    String deviceName = 'flutter-mobile',
+  }) async {
+    try {
+      final authStorage = _ref.read(safeAuthStorageProvider);
+      await authStorage.clearSession();
+
+      final user = await _remoteDataSource.registerWithPhone(
+        phone: phone,
+        code: code,
+        firstName: firstName,
+        lastName: lastName,
+        email: email,
+        term: term,
+        deviceName: deviceName,
+      );
+
+      if (user.token != null && user.token!.isNotEmpty) {
+        await authStorage.writeToken(user.token!);
+        await authStorage.writeProfile(user.toJsonString());
+      }
       return user;
     } on Failure {
       rethrow;
@@ -94,7 +202,8 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<void> changePassword(String currentPassword, String newPassword) async {
+  Future<void> changePassword(
+      String currentPassword, String newPassword) async {
     try {
       await _remoteDataSource.changePassword(currentPassword, newPassword);
     } on DioException catch (e) {
@@ -107,19 +216,20 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       await _remoteDataSource.logout();
     } finally {
-      final storage = _ref.read(secureStorageProvider);
-      await storage.delete(key: 'auth_token');
-      await storage.delete(key: 'user_profile');
+      await clearSession();
     }
+  }
+
+  @override
+  Future<void> clearSession() async {
+    await _ref.read(safeAuthStorageProvider).clearSession();
   }
 
   @override
   Future<void> deleteAccount() async {
     try {
       await _remoteDataSource.deleteAccount();
-      final storage = _ref.read(secureStorageProvider);
-      await storage.delete(key: 'auth_token');
-      await storage.delete(key: 'user_profile');
+      await _ref.read(safeAuthStorageProvider).clearSession();
     } on DioException catch (e) {
       throw ServerFailure.fromDioException(e);
     }
@@ -129,6 +239,25 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<void> forgotPassword(String email) async {
     try {
       await _remoteDataSource.forgotPassword(email);
+    } on DioException catch (e) {
+      throw ServerFailure.fromDioException(e);
+    }
+  }
+
+  @override
+  Future<void> resetPassword({
+    required String email,
+    required String token,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    try {
+      await _remoteDataSource.resetPassword(
+        email: email,
+        token: token,
+        password: password,
+        passwordConfirmation: passwordConfirmation,
+      );
     } on DioException catch (e) {
       throw ServerFailure.fromDioException(e);
     }
@@ -147,26 +276,25 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<String?> getSavedToken() async {
-    final storage = _ref.read(secureStorageProvider);
-    return await storage.read(key: 'auth_token');
+    return await _ref.read(safeAuthStorageProvider).readToken();
   }
 
   @override
   Future<UserModel?> getSavedUser() async {
     try {
-      final storage = _ref.read(secureStorageProvider);
-      final str = await storage.read(key: 'user_profile');
+      final str = await _ref.read(safeAuthStorageProvider).readProfile();
       if (str != null && str.isNotEmpty) {
         return UserModel.fromJsonString(str);
       }
-    } catch (_) {}
+    } catch (e) {
+      log('⚠️ [AuthRepository] Failed to parse saved user: $e');
+    }
     return null;
   }
 
   @override
   Future<void> saveUser(UserModel user) async {
-    final storage = _ref.read(secureStorageProvider);
-    await storage.write(key: 'user_profile', value: user.toJsonString());
+    await _ref.read(safeAuthStorageProvider).writeProfile(user.toJsonString());
   }
 }
 

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/locale_provider.dart';
+import '../../../core/widgets/saudi_riyal_symbol.dart';
 import '../data/guide_repository.dart';
 
 class GuideModel {
@@ -69,8 +70,18 @@ class GuideListScreen extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new, color: textPrimary, size: 20),
-          onPressed: () => context.pop(),
+          icon: Icon(
+            isAr ? Icons.arrow_back_ios_new_rounded : Icons.arrow_back_ios_new_rounded,
+            color: textPrimary,
+            size: 20,
+          ),
+          onPressed: () {
+            if (Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            } else {
+              context.go('/home');
+            }
+          },
         ),
         title: Text(
           isAr ? 'المرشدون السياحيون المعتمدون' : 'Certified Tour Guides',
@@ -204,7 +215,7 @@ class GuideListScreen extends ConsumerWidget {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
+                                CurrencyText(
                                   guide.hourlyRate,
                                   style: GoogleFonts.cairo(
                                     fontSize: 13,

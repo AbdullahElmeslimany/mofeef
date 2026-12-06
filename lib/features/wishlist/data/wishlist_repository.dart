@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_endpoints.dart';
 import '../../../../core/network/api_response_handler.dart';
+import '../../auth/auth_provider.dart';
 
 class WishlistItemModel {
   final int id;
@@ -57,13 +58,18 @@ abstract class WishlistRepository {
   Future<List<WishlistItemModel>> getWishlist();
   Future<void> addToWishlist(String serviceType, dynamic id, {WishlistItemModel? item});
   Future<void> removeFromWishlist(String serviceType, dynamic id);
+  Future<void> clearWishlist();
 }
 
 class WishlistRepositoryImpl implements WishlistRepository {
   final Dio _dio;
+  final Ref? _ref;
   static const String _wishlistStorageKey = 'user_saved_wishlist_v2';
 
-  WishlistRepositoryImpl(this._dio);
+  WishlistRepositoryImpl(this._dio, [this._ref]);
+
+  bool get isAuthenticated =>
+      _ref != null ? _ref!.read(authProvider).isAuthenticated : true;
 
   @override
   Future<List<WishlistItemModel>> getWishlist() async {
@@ -78,13 +84,15 @@ class WishlistRepositoryImpl implements WishlistRepository {
       }
     } catch (_) {}
 
-    // 2. Fetch from remote API if available
+    // 2. Fetch from remote API if authenticated
     List<WishlistItemModel> remoteItems = [];
-    try {
-      final response = await _dio.get(ApiEndpoints.wishlist);
-      final list = ApiResponseHandler.extractList(response.data);
-      remoteItems = list.map((e) => WishlistItemModel.fromJson(e as Map<String, dynamic>)).toList();
-    } catch (_) {}
+    if (isAuthenticated) {
+      try {
+        final response = await _dio.get(ApiEndpoints.wishlist);
+        final list = ApiResponseHandler.extractList(response.data);
+        remoteItems = list.map((e) => WishlistItemModel.fromJson(e as Map<String, dynamic>)).toList();
+      } catch (_) {}
+    }
 
     // 3. Merge & deduplicate
     final Map<String, WishlistItemModel> combined = {};
@@ -135,10 +143,18 @@ class WishlistRepositoryImpl implements WishlistRepository {
       await _dio.delete(ApiEndpoints.removeFromWishlist(serviceType, id));
     } catch (_) {}
   }
+
+  @override
+  Future<void> clearWishlist() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_wishlistStorageKey);
+    } catch (_) {}
+  }
 }
 
 final wishlistRepositoryProvider = Provider<WishlistRepository>((ref) {
-  return WishlistRepositoryImpl(ref.watch(dioProvider));
+  return WishlistRepositoryImpl(ref.watch(dioProvider), ref);
 });
 
 class WishlistState {
@@ -162,12 +178,18 @@ class WishlistState {
 
 class WishlistNotifier extends StateNotifier<WishlistState> {
   final WishlistRepository _repo;
+  final Ref? _ref;
 
-  WishlistNotifier(this._repo) : super(const WishlistState()) {
-    loadWishlist();
+  WishlistNotifier(this._repo, [this._ref]) : super(const WishlistState()) {
+    if (_ref != null && _ref!.read(authProvider).isAuthenticated) {
+      loadWishlist();
+    }
   }
 
   Future<void> loadWishlist() async {
+    if (_ref != null && !_ref!.read(authProvider).isAuthenticated) {
+      return;
+    }
     state = state.copyWith(isLoading: true);
     final items = await _repo.getWishlist();
     state = WishlistState(items: items, isLoading: false);
@@ -189,10 +211,53 @@ class WishlistNotifier extends StateNotifier<WishlistState> {
       return true; // Added
     }
   }
+
+  Future<void> removeItem(dynamic objectId, [String? objectModel]) async {
+    final idInt = int.tryParse(objectId.toString()) ?? 0;
+    final itemToRemove = state.items.firstWhere(
+      (i) =>
+          (i.objectId == idInt || i.id == idInt) &&
+          (objectModel == null || i.objectModel == objectModel),
+      orElse: () => const WishlistItemModel(
+          id: 0, objectId: 0, objectModel: '', title: '', price: 0),
+    );
+    final targetId = itemToRemove.objectId != 0
+        ? itemToRemove.objectId
+        : (itemToRemove.id != 0 ? itemToRemove.id : idInt);
+    final targetModel = objectModel ?? itemToRemove.objectModel;
+
+    final updatedList = List<WishlistItemModel>.from(state.items)
+      ..removeWhere((i) =>
+          (i.objectId == idInt || i.id == idInt) &&
+          (objectModel == null || i.objectModel == objectModel));
+    state = state.copyWith(items: updatedList);
+
+    await _repo.removeFromWishlist(targetModel, targetId);
+  }
+
+  Future<void> clearAll() async {
+    final oldItems = List<WishlistItemModel>.from(state.items);
+    state = state.copyWith(items: []);
+    await _repo.clearWishlist();
+    for (final item in oldItems) {
+      final targetId = item.objectId != 0 ? item.objectId : item.id;
+      _repo.removeFromWishlist(item.objectModel, targetId).ignore();
+    }
+  }
 }
 
 final wishlistProvider = StateNotifierProvider<WishlistNotifier, WishlistState>((ref) {
-  return WishlistNotifier(ref.watch(wishlistRepositoryProvider));
+  final notifier = WishlistNotifier(ref.watch(wishlistRepositoryProvider), ref);
+
+  ref.listen<AuthState>(authProvider, (previous, next) {
+    if (previous?.isAuthenticated != true && next.isAuthenticated) {
+      notifier.loadWishlist();
+    } else if (previous?.isAuthenticated == true && !next.isAuthenticated) {
+      notifier.state = const WishlistState();
+    }
+  });
+
+  return notifier;
 });
 
 final wishlistItemsProvider = FutureProvider<List<WishlistItemModel>>((ref) async {

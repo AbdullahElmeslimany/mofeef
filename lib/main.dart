@@ -6,6 +6,7 @@ import 'core/localization/locale_provider.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/theme_provider.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/saudi_riyal_symbol.dart';
 import 'features/booking/data/payment_gateways_provider.dart';
 
 class AppHttpOverrides extends HttpOverrides {
@@ -20,9 +21,10 @@ class AppHttpOverrides extends HttpOverrides {
 const initialPaymentGatewaysMode =
     PaymentGatewaysMode.both; //todo (both - moyasarOnly - codOnly)
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = AppHttpOverrides();
+  await SaudiRiyalSymbol.preload();
   runApp(
     ProviderScope(
       overrides: [
@@ -62,6 +64,18 @@ class ModeefApp extends ConsumerWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
+      builder: (context, child) {
+        final mediaQuery = MediaQuery.of(context);
+        return MediaQuery(
+          data: mediaQuery.copyWith(
+            textScaler: mediaQuery.textScaler.clamp(
+              minScaleFactor: 0.85,
+              maxScaleFactor: 1.15,
+            ),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
     );
   }
 }

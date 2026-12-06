@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_typography.dart';
+import 'saudi_riyal_symbol.dart';
 
 class ExperienceCard extends StatelessWidget {
   final String title;
@@ -184,7 +185,7 @@ class ExperienceCard extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
+                      CurrencyText(
                         price,
                         style: AppTypography.price,
                       ),

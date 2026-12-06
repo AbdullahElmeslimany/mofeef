@@ -305,17 +305,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 foregroundColor: Colors.white,
                                 elevation: 0,
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 6),
+                                    horizontal: 12, vertical: 4),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                               ),
                               onPressed: () => context.push('/login'),
-                              child: Text(
-                                isAr ? 'دخول' : 'Login',
-                                style: GoogleFonts.cairo(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  isAr ? 'دخول' : 'Login',
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    height: 1.25,
+                                  ),
                                 ),
                               ),
                             ),
@@ -425,8 +429,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           const SizedBox(width: 4),
                           Icon(
                             isAr
-                                ? Icons.chevron_left_rounded
-                                : Icons.chevron_right_rounded,
+                                ? Icons.chevron_right_rounded
+                                : Icons.chevron_left_rounded,
                             size: 18,
                             color: textSub,
                           ),
@@ -490,18 +494,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            isGuest
-                                ? (isAr ? 'تصفح' : 'View')
-                                : '${realBookings.length} ${isAr ? 'حجز' : 'bookings'}',
-                            style: GoogleFonts.cairo(
-                                fontSize: 12.5, color: textSub),
-                          ),
-                          const SizedBox(width: 4),
+                          // Text(
+                          //   isGuest
+                          //       ? (isAr ? 'تصفح' : 'View')
+                          //       : '${realBookings.length} ${isAr ? 'حجز' : 'bookings'}',
+                          //   style: GoogleFonts.cairo(
+                          //       fontSize: 12.5, color: textSub),
+                          // ),
+                          // const SizedBox(width: 4),
                           Icon(
                             isAr
-                                ? Icons.chevron_left_rounded
-                                : Icons.chevron_right_rounded,
+                                ? Icons.chevron_right_rounded
+                                : Icons.chevron_left_rounded,
                             size: 18,
                             color: textSub,
                           ),
@@ -550,8 +554,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             )
                           : Icon(
                               isAr
-                                  ? Icons.chevron_left_rounded
-                                  : Icons.chevron_right_rounded,
+                                  ? Icons.chevron_right_rounded
+                                  : Icons.chevron_left_rounded,
                               size: 18,
                               color: textSub,
                             ),
@@ -576,57 +580,57 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     Divider(color: cardBorder, height: 1),
 
                     // لوحة الإدارة (Admin Panel) with gold badge
-                    _buildSectionTile(
-                      icon: Icons.shield_outlined,
-                      title: isAr ? 'لوحة الإدارة' : 'Admin Dashboard',
-                      isDark: isDark,
-                      textPrimary: textPrimary,
-                      textSub: textSub,
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: AppColors.accentGold,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              isAr ? 'للمشرفين' : 'Admin',
-                              style: GoogleFonts.cairo(
-                                color: const Color(0xFF1A1220),
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Icon(
-                            isAr
-                                ? Icons.chevron_left_rounded
-                                : Icons.chevron_right_rounded,
-                            size: 18,
-                            color: textSub,
-                          ),
-                        ],
-                      ),
-                      onTap: () {
-                        if (isGuest) {
-                          _showGuestLoginPrompt(
-                            context: context,
-                            isAr: isAr,
-                            isDark: isDark,
-                            title: isAr ? 'لوحة المشرفين' : 'Admin Access',
-                            message: isAr
-                                ? 'يتطلب الدخول إلى لوحة الإدارة تسجيل الدخول بحساب مشرف معتمد.'
-                                : 'Admin dashboard requires logging in with authorized admin credentials.',
-                          );
-                        } else {
-                          context.push('/admin');
-                        }
-                      },
-                    ),
+                    // _buildSectionTile(
+                    //   icon: Icons.shield_outlined,
+                    //   title: isAr ? 'لوحة التحكم والإدارة' : 'Control Panel & Admin',
+                    //   isDark: isDark,
+                    //   textPrimary: textPrimary,
+                    //   textSub: textSub,
+                    //   trailing: Row(
+                    //     mainAxisSize: MainAxisSize.min,
+                    //     children: [
+                    //       Container(
+                    //         padding: const EdgeInsets.symmetric(
+                    //             horizontal: 8, vertical: 3),
+                    //         decoration: BoxDecoration(
+                    //           color: AppColors.accentGold,
+                    //           borderRadius: BorderRadius.circular(8),
+                    //         ),
+                    //         child: Text(
+                    //           isAr ? 'للمشرفين' : 'Admin',
+                    //           style: GoogleFonts.cairo(
+                    //             color: const Color(0xFF1A1220),
+                    //             fontSize: 10.5,
+                    //             fontWeight: FontWeight.bold,
+                    //           ),
+                    //         ),
+                    //       ),
+                    //       const SizedBox(width: 6),
+                    //       Icon(
+                    //         isAr
+                    //             ? Icons.chevron_left_rounded
+                    //             : Icons.chevron_right_rounded,
+                    //         size: 18,
+                    //         color: textSub,
+                    //       ),
+                    //     ],
+                    //   ),
+                    //   onTap: () {
+                    //     if (isGuest) {
+                    //       _showGuestLoginPrompt(
+                    //         context: context,
+                    //         isAr: isAr,
+                    //         isDark: isDark,
+                    //         title: isAr ? 'لوحة المشرفين' : 'Admin Access',
+                    //         message: isAr
+                    //             ? 'يتطلب الدخول إلى لوحة الإدارة تسجيل الدخول بحساب مشرف معتمد.'
+                    //             : 'Admin dashboard requires logging in with authorized admin credentials.',
+                    //       );
+                    //     } else {
+                    //       context.push('/admin');
+                    //     }
+                    //   },
+                    // ),
                   ],
                 ),
               ),
@@ -775,16 +779,22 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     backgroundColor: AppColors.primaryMauve,
                     foregroundColor: Colors.white,
                     elevation: 0,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 8),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
                   icon: const Icon(Icons.login_rounded, size: 20),
-                  label: Text(
-                    isAr ? 'تسجيل الدخول الآن' : 'Sign In Now',
-                    style: GoogleFonts.cairo(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      isAr ? 'تسجيل الدخول الآن' : 'Sign In Now',
+                      style: GoogleFonts.cairo(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        height: 1.25,
+                      ),
                     ),
                   ),
                   onPressed: () {
@@ -863,6 +873,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               backgroundColor: AppColors.error,
               foregroundColor: Colors.white,
               elevation: 0,
+              padding: const EdgeInsets.symmetric(
+                  horizontal: 16, vertical: 8),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -871,9 +883,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               Navigator.pop(ctx);
               await ref.read(authProvider.notifier).logout();
             },
-            child: Text(
-              isAr ? 'تسجيل الخروج' : 'Logout',
-              style: GoogleFonts.cairo(fontWeight: FontWeight.bold),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                isAr ? 'تسجيل الخروج' : 'Logout',
+                style: GoogleFonts.cairo(
+                  fontWeight: FontWeight.bold,
+                  height: 1.25,
+                ),
+              ),
             ),
           ),
         ],

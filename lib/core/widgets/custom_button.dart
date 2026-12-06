@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_typography.dart';
+import 'saudi_riyal_symbol.dart';
 
 class CustomButton extends StatelessWidget {
   final String text;
@@ -59,20 +60,27 @@ class CustomButton extends StatelessWidget {
                     ),
                   ),
                 )
-              : Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (icon != null) ...[
-                      Icon(icon, size: 20, color: effectiveBg),
-                      const SizedBox(width: 8),
-                    ],
-                    Text(
-                      text,
-                      style: AppTypography.button.copyWith(
-                        color: textColor ?? effectiveBg,
-                      ),
+              : Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (icon != null) ...[
+                          Icon(icon, size: 20, color: effectiveBg),
+                          const SizedBox(width: 8),
+                        ],
+                        CurrencyText(
+                          text,
+                          style: AppTypography.button.copyWith(
+                            color: textColor ?? effectiveBg,
+                            height: 1.25,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
         ),
       );
@@ -110,20 +118,27 @@ class CustomButton extends StatelessWidget {
                       ),
                     ),
                   )
-                : Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (icon != null) ...[
-                        Icon(icon, size: 20, color: effectiveTextColor),
-                        const SizedBox(width: 8),
-                      ],
-                      Text(
-                        text,
-                        style: AppTypography.button.copyWith(
-                          color: effectiveTextColor,
-                        ),
+                : Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (icon != null) ...[
+                            Icon(icon, size: 20, color: effectiveTextColor),
+                            const SizedBox(width: 8),
+                          ],
+                          CurrencyText(
+                            text,
+                            style: AppTypography.button.copyWith(
+                              color: effectiveTextColor,
+                              height: 1.25,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
           ),
         ),

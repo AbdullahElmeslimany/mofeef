@@ -13,10 +13,12 @@ class BookingPersonItem {
 }
 
 class BookingExtraItem {
+  final int index;
   final String name;
   final double price;
 
   const BookingExtraItem({
+    this.index = 0,
     required this.name,
     required this.price,
   });
@@ -27,6 +29,7 @@ class BookingDraft {
   final String? imageUrl;
   final String? location;
   final DateTime date;
+  final DateTime? endDate;
   final String serviceType;
   final int serviceId;
   final List<BookingPersonItem> personItems;
@@ -39,6 +42,7 @@ class BookingDraft {
     this.imageUrl,
     this.location,
     required this.date,
+    this.endDate,
     required this.serviceType,
     required this.serviceId,
     this.personItems = const [],

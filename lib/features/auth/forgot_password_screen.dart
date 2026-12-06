@@ -49,8 +49,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       error = e.message;
     } catch (_) {
       error = isAr
-          ? 'تعذر إرسال رابط استعادة كلمة المرور، يرجى المحاولة لاحقاً'
-          : 'Could not send reset link, please try again later';
+          ? 'تعذر إرسال رمز التحقق، يرجى المحاولة لاحقاً'
+          : 'Could not send verification code, please try again later';
     }
     if (!mounted) return;
     setState(() => _isLoading = false);
@@ -65,66 +65,20 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       return;
     }
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = isDark ? AppColors.darkCard : AppColors.lightCard;
-    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final textMuted = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: cardBg,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: Center(
-          child: Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              color: AppColors.accentGold.withValues(alpha: 0.15),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.mark_email_read_outlined,
-              color: AppColors.accentGold,
-              size: 34,
-            ),
-          ),
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          isAr
+              ? 'تم إرسال رمز التحقق إلى بريدك الإلكتروني بنجاح'
+              : 'Verification code sent to your email successfully',
+          style: GoogleFonts.cairo(color: Colors.white, fontWeight: FontWeight.w600),
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              isAr ? 'تم إرسال الرابط' : 'Link Sent',
-              style: GoogleFonts.cairo(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: textPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              isAr
-                  ? 'تم إرسال رابط استعادة كلمة المرور إلى بريدك الإلكتروني بنجاح. يرجى مراجعة صندوق الوارد.'
-                  : 'A password reset link has been sent to your email. Please check your inbox.',
-              style: GoogleFonts.cairo(color: textMuted, fontSize: 13, height: 1.5),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: CustomButton(
-              text: isAr ? 'العودة لتسجيل الدخول' : 'Back to Login',
-              onPressed: () {
-                Navigator.pop(ctx);
-                context.go('/login');
-              },
-            ),
-          ),
-        ],
+        backgroundColor: AppColors.success,
+        duration: const Duration(seconds: 3),
       ),
     );
+
+    context.push('/reset-password', extra: email);
   }
 
   @override
@@ -147,7 +101,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new, color: textPrimary, size: 20),
-          onPressed: () => context.pop(),
+          onPressed: () {
+            if (Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            } else {
+              context.go('/login');
+            }
+          },
         ),
         title: Text(
           isAr ? 'استعادة كلمة المرور' : 'Reset Password',
@@ -202,8 +162,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               const SizedBox(height: 8),
               Text(
                 isAr
-                    ? 'أدخل بريدك الإلكتروني المسجل وسنرسل لك رابطاً لإعادة تعيين كلمة المرور بكل سهولة.'
-                    : 'Enter your registered email address and we will send you a link to reset your password.',
+                    ? 'أدخل بريدك الإلكتروني المسجل وسنرسل لك رمز التحقق لإعادة تعيين كلمة المرور بكل سهولة.'
+                    : 'Enter your registered email and we will send you a verification code to reset your password.',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.cairo(
                   color: textMuted,
@@ -280,7 +240,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                     const SizedBox(height: 24),
 
                     CustomButton(
-                      text: isAr ? 'إرسال رابط الاستعادة' : 'Send Reset Link',
+                      text: isAr ? 'إرسال رمز التحقق' : 'Send Verification Code',
                       isLoading: _isLoading,
                       onPressed: () => _handleSend(isAr),
                     ),

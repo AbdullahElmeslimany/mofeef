@@ -6,7 +6,9 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/localization/locale_provider.dart';
 import '../../core/utils/share_helper.dart';
+import '../../core/widgets/saudi_riyal_symbol.dart';
 import '../cart/data/cart_repository.dart';
+import '../auth/auth_provider.dart';
 import 'data/shop_repository.dart';
 import '../wishlist/data/wishlist_repository.dart';
 import 'models/product_model.dart';
@@ -30,6 +32,7 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
   Widget build(BuildContext context) {
     final prodAsync = ref.watch(productDetailProvider(widget.productId));
     final cartState = ref.watch(cartNotifierProvider);
+    final isAuthenticated = ref.watch(authProvider).isAuthenticated;
     final currentLocale = ref.watch(localeProvider);
     final isAr = currentLocale.languageCode == 'ar';
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -62,9 +65,20 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
                       child: CircleAvatar(
                         backgroundColor: Colors.black.withValues(alpha: 0.55),
                         child: IconButton(
-                          icon:
-                              const Icon(Icons.arrow_back, color: Colors.white),
-                          onPressed: () => context.pop(),
+                          icon: Icon(
+                            isAr ? Icons.arrow_back_ios_new_rounded : Icons.arrow_back_rounded,
+                            color: Colors.white,
+                            size: 18,
+                          ),
+                          onPressed: () {
+                            if (Navigator.of(context).canPop()) {
+                              Navigator.of(context).pop();
+                            } else if (context.canPop()) {
+                              context.pop();
+                            } else {
+                              context.go('/home');
+                            }
+                          },
                         ),
                       ),
                     ),
@@ -406,7 +420,7 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
                                         const SizedBox(height: 4),
                                         Row(
                                           children: [
-                                            Text(
+                                            CurrencyText(
                                               prod.price,
                                               style: GoogleFonts.cairo(
                                                 fontSize: 22,
@@ -417,7 +431,7 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
                                             if (prod.originalPrice !=
                                                 prod.price) ...[
                                               const SizedBox(width: 10),
-                                              Text(
+                                              CurrencyText(
                                                 prod.originalPrice,
                                                 style: GoogleFonts.cairo(
                                                   decoration: TextDecoration
@@ -497,8 +511,8 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
                                     Text(
                                       prod.inStock
                                           ? (isAr
-                                              ? 'متوفر في المخزون (${prod.quantity} قطعة)'
-                                              : 'In Stock (${prod.quantity} items)')
+                                              ? 'متوفر في المخزون (${prod.stockQuantity} قطعة)'
+                                              : 'In Stock (${prod.stockQuantity} items)')
                                           : (isAr
                                               ? 'نفذت الكمية'
                                               : 'Out of stock'),
@@ -642,7 +656,7 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
                                                   ),
                                                 ),
                                                 const SizedBox(height: 4),
-                                                Text(
+                                                CurrencyText(
                                                   rel.price,
                                                   style: GoogleFonts.cairo(
                                                     fontSize: 12,
@@ -703,11 +717,9 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
                                   const EdgeInsets.symmetric(vertical: 14),
                             ),
                             onPressed: () {
-                              for (int i = 0; i < _quantity; i++) {
-                                ref
-                                    .read(cartNotifierProvider.notifier)
-                                    .addItem(prod);
-                              }
+                              ref
+                                  .read(cartNotifierProvider.notifier)
+                                  .addItem(prod, quantity: _quantity);
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
@@ -751,24 +763,32 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
                               shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14)),
                               padding:
-                                  const EdgeInsets.symmetric(vertical: 14),
+                                  const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                             ),
-                            icon: const Icon(Icons.flash_on,
+                            icon: Icon(!isAuthenticated ? Icons.login_rounded : Icons.flash_on,
                                 size: 18, color: Colors.white),
-                            label: Text(
-                              isAr ? 'اشتر الآن' : 'Buy Now',
-                              style: GoogleFonts.cairo(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
+                            label: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                !isAuthenticated
+                                    ? (isAr ? 'تسجيل الدخول' : 'Sign In')
+                                    : (isAr ? 'اشتر الآن' : 'Buy Now'),
+                                style: GoogleFonts.cairo(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  height: 1.25,
+                                ),
                               ),
                             ),
                             onPressed: () {
-                              for (int i = 0; i < _quantity; i++) {
-                                ref
-                                    .read(cartNotifierProvider.notifier)
-                                    .addItem(prod);
+                              if (!isAuthenticated) {
+                                context.push('/login');
+                                return;
                               }
+                              ref
+                                  .read(cartNotifierProvider.notifier)
+                                  .addItem(prod, quantity: _quantity);
                               context.push('/cart');
                             },
                           ),

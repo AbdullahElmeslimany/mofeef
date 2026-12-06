@@ -9,9 +9,12 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/locale_provider.dart';
 import '../../../core/utils/share_helper.dart';
 import '../../../core/widgets/image_viewer_dialog.dart';
-import '../../booking/data/booking_draft.dart';
+import '../../../core/widgets/saudi_riyal_symbol.dart';
 import '../../wishlist/data/wishlist_repository.dart';
 import '../data/event_repository.dart';
+import '../../auth/auth_provider.dart';
+import '../../booking/data/booking_repository.dart';
+import '../../cart/data/cart_repository.dart';
 
 class EventDetailScreen extends ConsumerStatefulWidget {
   final dynamic eventId;
@@ -40,6 +43,7 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final eventAsync = ref.watch(eventDetailProvider(widget.eventId));
+    final isAuthenticated = ref.watch(authProvider).isAuthenticated;
     final currentLocale = ref.watch(localeProvider);
     final isAr = currentLocale.languageCode == 'ar';
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -47,9 +51,12 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
     final bg = isDark ? AppColors.darkBackground : AppColors.lightBackground;
     final cardBg = isDark ? AppColors.darkCard : AppColors.lightCard;
     final cardBorder = isDark ? AppColors.darkBorder : AppColors.lightBorder;
-    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final surfaceBg = isDark ? const Color(0xFF161220) : const Color(0xFFFAF7FC);
+    final textPrimary =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textSub =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final surfaceBg =
+        isDark ? const Color(0xFF161220) : const Color(0xFFFAF7FC);
 
     return Scaffold(
       backgroundColor: bg,
@@ -71,8 +78,20 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
                       child: CircleAvatar(
                         backgroundColor: Colors.black.withValues(alpha: 0.55),
                         child: IconButton(
-                          icon: const Icon(Icons.arrow_back, color: Colors.white),
-                          onPressed: () => context.pop(),
+                          icon: Icon(
+                            isAr ? Icons.arrow_back_ios_new_rounded : Icons.arrow_back_rounded,
+                            color: Colors.white,
+                            size: 18,
+                          ),
+                          onPressed: () {
+                            if (Navigator.of(context).canPop()) {
+                              Navigator.of(context).pop();
+                            } else if (context.canPop()) {
+                              context.pop();
+                            } else {
+                              context.go('/home');
+                            }
+                          },
                         ),
                       ),
                     ),
@@ -126,9 +145,8 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
                                               : 'Removed from favorites'),
                                       style: GoogleFonts.cairo(),
                                     ),
-                                    backgroundColor: added
-                                        ? AppColors.primaryMauve
-                                        : cardBg,
+                                    backgroundColor:
+                                        added ? AppColors.primaryMauve : cardBg,
                                     behavior: SnackBarBehavior.floating,
                                     duration: const Duration(seconds: 2),
                                   ),
@@ -239,10 +257,12 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 12, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: AppColors.primaryMauve.withValues(alpha: 0.12),
+                                  color: AppColors.primaryMauve
+                                      .withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(20),
                                   border: Border.all(
-                                    color: AppColors.primaryMauve.withValues(alpha: 0.3),
+                                    color: AppColors.primaryMauve
+                                        .withValues(alpha: 0.3),
                                   ),
                                 ),
                                 child: Text(
@@ -413,7 +433,7 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
                                           ),
                                         ],
                                       ),
-                                      Text(
+                                      CurrencyText(
                                         '${t.price.toStringAsFixed(0)} ﷼',
                                         style: GoogleFonts.cairo(
                                           fontWeight: FontWeight.bold,
@@ -447,11 +467,13 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
                                 color: cardBg,
                                 borderRadius: BorderRadius.circular(18),
                                 border: Border.all(
-                                  color: AppColors.accentGold.withValues(alpha: 0.4),
+                                  color: AppColors.accentGold
+                                      .withValues(alpha: 0.4),
                                 ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
+                                    color: Colors.black.withValues(
+                                        alpha: isDark ? 0.25 : 0.04),
                                     blurRadius: 10,
                                     offset: const Offset(0, 4),
                                   ),
@@ -462,7 +484,8 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
                                   Container(
                                     padding: const EdgeInsets.all(12),
                                     decoration: BoxDecoration(
-                                      color: AppColors.accentGold.withValues(alpha: 0.12),
+                                      color: AppColors.accentGold
+                                          .withValues(alpha: 0.12),
                                       borderRadius: BorderRadius.circular(14),
                                     ),
                                     child: const Icon(
@@ -531,7 +554,8 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
                     border: Border(top: BorderSide(color: cardBorder)),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.06),
+                        color:
+                            Colors.black.withValues(alpha: isDark ? 0.3 : 0.06),
                         blurRadius: 10,
                         offset: const Offset(0, -4),
                       ),
@@ -544,12 +568,11 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            isAr
-                                ? 'يبدأ سعر التذكرة من'
-                                : 'Tickets start from',
-                            style: GoogleFonts.cairo(fontSize: 11, color: textSub),
+                            isAr ? 'يبدأ سعر التذكرة من' : 'Tickets start from',
+                            style:
+                                GoogleFonts.cairo(fontSize: 11, color: textSub),
                           ),
-                          Text(
+                          CurrencyText(
                             event.price,
                             style: GoogleFonts.cairo(
                               fontSize: 20,
@@ -568,19 +591,43 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
                               backgroundColor: AppColors.primaryMauve,
                               foregroundColor: Colors.white,
                               elevation: 0,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 8),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
                               ),
                             ),
-                            onPressed: () =>
-                                _showEventBookingModal(context, event, isAr, isDark),
-                            child: Text(
-                              isAr
-                                  ? 'احجز تذكرتك وموعدك'
-                                  : 'Book Tickets & Date',
-                              style: GoogleFonts.cairo(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
+                            onPressed: () {
+                              if (!isAuthenticated) {
+                                context.push('/login');
+                                return;
+                              }
+                              _showEventBookingModal(
+                                  context, event, isAr, isDark);
+                            },
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  if (!isAuthenticated) ...[
+                                    const Icon(Icons.login_rounded,
+                                        size: 18, color: Colors.white),
+                                    const SizedBox(width: 8),
+                                  ],
+                                  Text(
+                                    !isAuthenticated
+                                        ? (isAr ? 'تسجيل الدخول' : 'Sign In')
+                                        : (isAr
+                                            ? 'احجز تذكرتك وموعدك'
+                                            : 'Book Tickets & Date'),
+                                    style: GoogleFonts.cairo(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                      height: 1.25,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -643,11 +690,16 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
     );
   }
 
-  void _showEventBookingModal(
-      BuildContext context, EventItemModel event, bool isAr, bool isDark) {
+  void _showEventBookingModal(BuildContext context, EventItemModel event,
+      bool isAr, bool isDark) async {
+    final isAuthenticated = ref.read(authProvider).isAuthenticated;
+    if (!isAuthenticated) {
+      context.push('/login');
+      return;
+    }
     final cardBg = isDark ? AppColors.darkCard : AppColors.lightCard;
 
-    showModalBottomSheet(
+    final result = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
       backgroundColor: cardBg,
@@ -660,6 +712,46 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
         isDark: isDark,
       ),
     );
+
+    if (result != null && result['success'] == true && context.mounted) {
+      final title = result['title']?.toString() ?? event.title;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.check_circle_rounded,
+                  color: Colors.white, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  isAr
+                      ? 'تمت إضافة "$title" إلى السلة بنجاح'
+                      : '"$title" added to cart successfully',
+                  style: GoogleFonts.cairo(
+                      fontWeight: FontWeight.bold, fontSize: 13),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: AppColors.primaryMauve,
+          behavior: SnackBarBehavior.floating,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          duration: const Duration(seconds: 4),
+          action: SnackBarAction(
+            label: isAr ? 'عرض السلة' : 'View Cart',
+            textColor: AppColors.accentGold,
+            onPressed: () {
+              if (context.mounted) {
+                context.push('/cart');
+              }
+            },
+          ),
+        ),
+      );
+    }
   }
 
   Widget _buildInfo({
@@ -691,7 +783,7 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
   }
 }
 
-class _EventBookingBottomSheet extends StatefulWidget {
+class _EventBookingBottomSheet extends ConsumerStatefulWidget {
   final EventItemModel event;
   final bool isAr;
   final bool isDark;
@@ -703,14 +795,17 @@ class _EventBookingBottomSheet extends StatefulWidget {
   });
 
   @override
-  State<_EventBookingBottomSheet> createState() =>
+  ConsumerState<_EventBookingBottomSheet> createState() =>
       _EventBookingBottomSheetState();
 }
 
-class _EventBookingBottomSheetState extends State<_EventBookingBottomSheet> {
+class _EventBookingBottomSheetState
+    extends ConsumerState<_EventBookingBottomSheet> {
   DateTime _selectedDate = DateTime.now().add(const Duration(days: 1));
   final Map<String, int> _ticketQuantities = {};
   final Set<String> _selectedExtras = {};
+  bool _isAddingToCart = false;
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -752,6 +847,120 @@ class _EventBookingBottomSheetState extends State<_EventBookingBottomSheet> {
     return total;
   }
 
+  Future<void> _addToCart() async {
+    final isAr = widget.isAr;
+    final total = _calculateTotal();
+
+    // 1. Validate ticket quantity
+    int totalTickets = 0;
+    if (widget.event.ticketTypes.isNotEmpty) {
+      for (var t in widget.event.ticketTypes) {
+        totalTickets += (_ticketQuantities[t.name] ?? 0);
+      }
+    } else {
+      totalTickets = _ticketQuantities['default'] ?? 1;
+    }
+
+    if (totalTickets <= 0) {
+      setState(() {
+        _errorMessage = isAr
+            ? 'يرجى اختيار تذكرة واحدة على الأقل'
+            : 'Please select at least one ticket';
+      });
+      return;
+    }
+
+    setState(() {
+      _isAddingToCart = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final dateStr =
+          '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}';
+      final serviceId = int.tryParse(widget.event.id.toString()) ?? 1;
+
+      // Build ticket_types map matching backend indices
+      final tiersMap = <String, Map<String, dynamic>>{};
+      if (widget.event.ticketTypes.isNotEmpty) {
+        for (int i = 0; i < widget.event.ticketTypes.length; i++) {
+          final t = widget.event.ticketTypes[i];
+          final q = _ticketQuantities[t.name] ?? 0;
+          if (q > 0) {
+            tiersMap['$i'] = {'number': q};
+          }
+        }
+      } else {
+        tiersMap['0'] = {'number': totalTickets};
+      }
+
+      // Build extra prices map preserving exact indices
+      final extraPriceMap = <String, Map<String, dynamic>>{};
+      for (int i = 0; i < widget.event.extraPrices.length; i++) {
+        final e = widget.event.extraPrices[i];
+        if (_selectedExtras.contains(e.name)) {
+          extraPriceMap['$i'] = {'enable': 1};
+        }
+      }
+
+      // Get authenticated user info or sensible fallback
+      final auth = ref.read(authProvider);
+      final name = (auth.userName?.trim().isNotEmpty == true)
+          ? auth.userName!.trim()
+          : (auth.user?.name?.trim().isNotEmpty == true
+              ? auth.user!.name!.trim()
+              : 'ضيف');
+      final phone = (auth.user?.phone?.trim().isNotEmpty == true)
+          ? auth.user!.phone!.trim()
+          : '0555123456';
+      final email = (auth.userEmail?.trim().isNotEmpty == true)
+          ? auth.userEmail!.trim()
+          : 'guest@mofeef.com';
+
+      final extraData = <String, dynamic>{
+        'ticket_types': tiersMap,
+        if (extraPriceMap.isNotEmpty) 'extra_price': extraPriceMap,
+        'name': name,
+        'email': email,
+        'phone': phone,
+      };
+
+      // 2. Call backend endpoint POST /booking/addToCart
+      final response = await ref.read(bookingRepositoryProvider).addToCart(
+            serviceId: serviceId,
+            serviceType: 'event',
+            startDate: dateStr,
+            extraData: extraData,
+          );
+
+      // 3. Update local CartNotifier and fetch live cart from server
+      ref.read(cartNotifierProvider.notifier).addBookingItem(
+            id: (response['id'] ?? response['booking_id'] ?? serviceId)
+                .toString(),
+            title: widget.event.title,
+            total: total,
+            serviceType: 'event',
+            imageUrl: widget.event.imageUrl,
+          );
+      try {
+        await ref.read(cartNotifierProvider.notifier).fetchCart();
+      } catch (_) {}
+
+      if (!mounted) return;
+      Navigator.pop(context, {'success': true, 'title': widget.event.title});
+    } catch (e) {
+      if (!mounted) return;
+      final errorText = e
+          .toString()
+          .replaceAll('Exception: ', '')
+          .replaceAll('ServerFailure: ', '');
+      setState(() {
+        _isAddingToCart = false;
+        _errorMessage = errorText;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isAr = widget.isAr;
@@ -759,8 +968,10 @@ class _EventBookingBottomSheetState extends State<_EventBookingBottomSheet> {
     final total = _calculateTotal();
 
     final cardBorder = isDark ? AppColors.darkBorder : AppColors.lightBorder;
-    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textPrimary =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textSub =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -887,7 +1098,9 @@ class _EventBookingBottomSheetState extends State<_EventBookingBottomSheet> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF140F1B) : const Color(0xFFFAF7FC),
+                  color: isDark
+                      ? const Color(0xFF140F1B)
+                      : const Color(0xFFFAF7FC),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: cardBorder),
                 ),
@@ -945,7 +1158,9 @@ class _EventBookingBottomSheetState extends State<_EventBookingBottomSheet> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF140F1B) : const Color(0xFFFAF7FC),
+                    color: isDark
+                        ? const Color(0xFF140F1B)
+                        : const Color(0xFFFAF7FC),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: q > 0
@@ -976,7 +1191,7 @@ class _EventBookingBottomSheetState extends State<_EventBookingBottomSheet> {
                                   color: textSub,
                                 ),
                               ),
-                            Text(
+                            CurrencyText(
                               '${t.price.toStringAsFixed(0)} ﷼',
                               style: GoogleFonts.cairo(
                                 fontSize: 13,
@@ -990,8 +1205,10 @@ class _EventBookingBottomSheetState extends State<_EventBookingBottomSheet> {
                       Row(
                         children: [
                           IconButton(
-                            icon: const Icon(Icons.remove_circle_outline_rounded,
-                                color: AppColors.primaryMauve, size: 22),
+                            icon: const Icon(
+                                Icons.remove_circle_outline_rounded,
+                                color: AppColors.primaryMauve,
+                                size: 22),
                             onPressed: q > 0
                                 ? () => setState(
                                     () => _ticketQuantities[t.name] = q - 1)
@@ -1024,7 +1241,9 @@ class _EventBookingBottomSheetState extends State<_EventBookingBottomSheet> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF140F1B) : const Color(0xFFFAF7FC),
+                  color: isDark
+                      ? const Color(0xFF140F1B)
+                      : const Color(0xFFFAF7FC),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: cardBorder),
                 ),
@@ -1088,7 +1307,9 @@ class _EventBookingBottomSheetState extends State<_EventBookingBottomSheet> {
                 return Container(
                   margin: const EdgeInsets.only(bottom: 8),
                   child: Material(
-                    color: isDark ? const Color(0xFF140F1B) : const Color(0xFFFAF7FC),
+                    color: isDark
+                        ? const Color(0xFF140F1B)
+                        : const Color(0xFFFAF7FC),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                       side: BorderSide(
@@ -1107,7 +1328,7 @@ class _EventBookingBottomSheetState extends State<_EventBookingBottomSheet> {
                           color: textPrimary,
                         ),
                       ),
-                      subtitle: Text(
+                      subtitle: CurrencyText(
                         '+ ${extra.price.toStringAsFixed(0)} ﷼',
                         style: GoogleFonts.cairo(
                           fontSize: 12,
@@ -1130,6 +1351,39 @@ class _EventBookingBottomSheetState extends State<_EventBookingBottomSheet> {
                 );
               }),
             ],
+            if (_errorMessage != null) ...[
+              const SizedBox(height: 14),
+              Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.error.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppColors.error.withValues(alpha: 0.4),
+                    width: 1,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline_rounded,
+                        color: AppColors.error, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _errorMessage!,
+                        style: GoogleFonts.cairo(
+                          color: AppColors.error,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
 
             const SizedBox(height: 24),
 
@@ -1144,7 +1398,7 @@ class _EventBookingBottomSheetState extends State<_EventBookingBottomSheet> {
                       isAr ? 'المجموع الإجمالي' : 'Total Amount',
                       style: GoogleFonts.cairo(fontSize: 11, color: textSub),
                     ),
-                    Text(
+                    CurrencyText(
                       '${total.toStringAsFixed(0)} ﷼',
                       style: GoogleFonts.cairo(
                         fontSize: 22,
@@ -1160,61 +1414,43 @@ class _EventBookingBottomSheetState extends State<_EventBookingBottomSheet> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primaryMauve,
                       foregroundColor: Colors.white,
+                      disabledBackgroundColor:
+                          AppColors.primaryMauve.withValues(alpha: 0.6),
                       elevation: 0,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                     ),
-                    onPressed: () {
-                      final personItems = <BookingPersonItem>[];
-                      if (widget.event.ticketTypes.isNotEmpty) {
-                        for (var t in widget.event.ticketTypes) {
-                          final q = _ticketQuantities[t.name] ?? 0;
-                          if (q > 0) {
-                            personItems.add(BookingPersonItem(
-                              name: t.getDisplayName(isAr),
-                              price: t.price,
-                              quantity: q,
-                            ));
-                          }
-                        }
-                      } else {
-                        personItems.add(BookingPersonItem(
-                          name: isAr ? 'تذكرة فعالية' : 'Event Ticket',
-                          price: widget.event.priceNum,
-                          quantity: _ticketQuantities['default'] ?? 1,
-                        ));
-                      }
-
-                      final extraItems = widget.event.extraPrices
-                          .where((e) => _selectedExtras.contains(e.name))
-                          .map((e) => BookingExtraItem(
-                              name: e.getDisplayName(isAr), price: e.price))
-                          .toList();
-
-                      final draft = BookingDraft(
-                        title: widget.event.title,
-                        imageUrl: widget.event.imageUrl,
-                        location: widget.event.location,
-                        date: _selectedDate,
-                        serviceType: 'event',
-                        serviceId: int.tryParse(widget.event.id.toString()) ?? 1,
-                        personItems: personItems,
-                        extraItems: extraItems,
-                        totalAmount: total,
-                      );
-
-                      Navigator.pop(context);
-                      context.push('/checkout/${widget.event.id}', extra: draft);
-                    },
-                    child: Text(
-                      isAr ? 'متابعة للدفع والتأكيد' : 'Proceed to Checkout',
-                      style: GoogleFonts.cairo(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
-                    ),
+                    onPressed: _isAddingToCart ? null : _addToCart,
+                    child: _isAddingToCart
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.add_shopping_cart_rounded,
+                                color: Colors.white,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                isAr ? 'إضافة إلى السلة' : 'Add to Cart',
+                                style: GoogleFonts.cairo(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
                   ),
                 ),
               ],

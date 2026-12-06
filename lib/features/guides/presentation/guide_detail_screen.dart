@@ -7,7 +7,9 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/locale_provider.dart';
 import '../../../core/utils/html_utils.dart';
 import '../../../core/utils/share_helper.dart';
+import '../../../core/widgets/saudi_riyal_symbol.dart';
 import '../../wishlist/data/wishlist_repository.dart';
+import '../../auth/auth_provider.dart';
 import '../data/guide_repository.dart';
 
 class GuideDetailScreen extends ConsumerWidget {
@@ -17,6 +19,7 @@ class GuideDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isAuthenticated = ref.watch(authProvider).isAuthenticated;
     final currentLocale = ref.watch(localeProvider);
     final isAr = currentLocale.languageCode == 'ar';
     final guideAsync = ref.watch(guideDetailProvider(guideId));
@@ -49,9 +52,20 @@ class GuideDetailScreen extends ConsumerWidget {
                       child: CircleAvatar(
                         backgroundColor: Colors.black.withValues(alpha: 0.55),
                         child: IconButton(
-                          icon:
-                              const Icon(Icons.arrow_back, color: Colors.white),
-                          onPressed: () => context.pop(),
+                          icon: Icon(
+                            isAr ? Icons.arrow_back_ios_new_rounded : Icons.arrow_back_rounded,
+                            color: Colors.white,
+                            size: 18,
+                          ),
+                          onPressed: () {
+                            if (Navigator.of(context).canPop()) {
+                              Navigator.of(context).pop();
+                            } else if (context.canPop()) {
+                              context.pop();
+                            } else {
+                              context.go('/home');
+                            }
+                          },
                         ),
                       ),
                     ),
@@ -192,8 +206,8 @@ class GuideDetailScreen extends ConsumerWidget {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 12, vertical: 5),
                                 decoration: BoxDecoration(
-                                  color:
-                                      AppColors.accentGold.withValues(alpha: 0.15),
+                                  color: AppColors.accentGold
+                                      .withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(
                                     color: AppColors.accentGold
@@ -243,7 +257,9 @@ class GuideDetailScreen extends ConsumerWidget {
                               _buildChip(
                                 guide.isAvailable
                                     ? (isAr ? 'متاح الآن' : 'Available Now')
-                                    : (isAr ? 'غير متاح حالياً' : 'Unavailable'),
+                                    : (isAr
+                                        ? 'غير متاح حالياً'
+                                        : 'Unavailable'),
                                 guide.isAvailable
                                     ? const Color(0xFF2E7D32)
                                     : AppColors.error,
@@ -258,9 +274,7 @@ class GuideDetailScreen extends ConsumerWidget {
                               if (guide.freeConsultation) ...[
                                 const SizedBox(width: 8),
                                 _buildChip(
-                                  isAr
-                                      ? 'استشارة مجانية'
-                                      : 'Free Consultation',
+                                  isAr ? 'استشارة مجانية' : 'Free Consultation',
                                   AppColors.accentGold,
                                 ),
                               ],
@@ -470,7 +484,8 @@ class GuideDetailScreen extends ConsumerWidget {
                     border: Border(top: BorderSide(color: cardBorder)),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
+                        color:
+                            Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
                         blurRadius: 10,
                         offset: const Offset(0, -4),
                       ),
@@ -491,7 +506,7 @@ class GuideDetailScreen extends ConsumerWidget {
                               ),
                             ),
                             const SizedBox(height: 2),
-                            Text(
+                            CurrencyText(
                               guide.hourlyRate,
                               style: GoogleFonts.cairo(
                                 fontSize: 18,
@@ -505,6 +520,10 @@ class GuideDetailScreen extends ConsumerWidget {
                         Expanded(
                           child: ElevatedButton(
                             onPressed: () {
+                              if (!isAuthenticated) {
+                                context.push('/login');
+                                return;
+                              }
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
@@ -524,18 +543,35 @@ class GuideDetailScreen extends ConsumerWidget {
                               backgroundColor: AppColors.primaryMauve,
                               foregroundColor: Colors.white,
                               elevation: 0,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 8),
                               shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(16)),
                             ),
-                            child: Text(
-                              isAr
-                                  ? 'حجز واستشارة المرشد'
-                                  : 'Book & Consult Guide',
-                              style: GoogleFonts.cairo(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  if (!isAuthenticated) ...[
+                                    const Icon(Icons.login_rounded,
+                                        size: 18, color: Colors.white),
+                                    const SizedBox(width: 8),
+                                  ],
+                                  Text(
+                                    !isAuthenticated
+                                        ? (isAr ? 'تسجيل الدخول' : 'Sign In')
+                                        : (isAr
+                                            ? 'حجز واستشارة المرشد'
+                                            : 'Book & Consult Guide'),
+                                    style: GoogleFonts.cairo(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
+                                      height: 1.25,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -561,7 +597,9 @@ class GuideDetailScreen extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  isAr ? 'تعذر تحميل تفاصيل المرشد' : 'Failed to load guide details',
+                  isAr
+                      ? 'تعذر تحميل تفاصيل المرشد'
+                      : 'Failed to load guide details',
                   style: GoogleFonts.cairo(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -613,7 +651,7 @@ class GuideDetailScreen extends ConsumerWidget {
             overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 2),
-          Text(
+          CurrencyText(
             value,
             textAlign: TextAlign.center,
             maxLines: 1,
@@ -629,14 +667,8 @@ class GuideDetailScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildServiceTile(
-      IconData icon,
-      String title,
-      String desc,
-      Color cardBg,
-      Color cardBorder,
-      Color textPrimary,
-      Color textMuted) {
+  Widget _buildServiceTile(IconData icon, String title, String desc,
+      Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -706,8 +738,7 @@ class GuideDetailScreen extends ConsumerWidget {
       Color cardBorder,
       Color textPrimary,
       Color textMuted) {
-    final title =
-        item['title']?.toString() ?? item['name']?.toString() ?? type;
+    final title = item['title']?.toString() ?? item['name']?.toString() ?? type;
     final rawPrice = item['sale_price']?.toString() ??
         item['price']?.toString() ??
         item['price_per_hour']?.toString();
@@ -788,7 +819,7 @@ class GuideDetailScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      Text(
+                      CurrencyText(
                         priceText,
                         style: GoogleFonts.cairo(
                           fontSize: 13,

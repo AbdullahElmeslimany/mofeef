@@ -17,8 +17,10 @@ class PrivacyPolicyScreen extends ConsumerWidget {
     final bg = isDark ? AppColors.darkBackground : AppColors.lightBackground;
     final cardBg = isDark ? AppColors.darkCard : AppColors.lightCard;
     final cardBorder = isDark ? AppColors.darkBorder : AppColors.lightBorder;
-    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final textMuted = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textPrimary =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textMuted =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     return Scaffold(
       backgroundColor: bg,
@@ -27,7 +29,15 @@ class PrivacyPolicyScreen extends ConsumerWidget {
         elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new, color: textPrimary, size: 20),
-          onPressed: () => context.pop(),
+          onPressed: () {
+            if (Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            } else if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/home');
+            }
+          },
         ),
         title: Text(
           isAr ? 'سياسة الخصوصية' : 'Privacy Policy',
@@ -48,13 +58,16 @@ class PrivacyPolicyScreen extends ConsumerWidget {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF281C30) : const Color(0xFFF3EDF7),
+                color:
+                    isDark ? const Color(0xFF281C30) : const Color(0xFFF3EDF7),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.primaryMauve.withValues(alpha: 0.3)),
+                border: Border.all(
+                    color: AppColors.primaryMauve.withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.security, color: AppColors.accentGold, size: 28),
+                  const Icon(Icons.security,
+                      color: AppColors.accentGold, size: 28),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Text(
@@ -75,7 +88,9 @@ class PrivacyPolicyScreen extends ConsumerWidget {
             const SizedBox(height: 24),
 
             _buildSection(
-              title: isAr ? '١. جمع واستخدام البيانات الشخصية' : '1. Data Collection & Use',
+              title: isAr
+                  ? '١. جمع واستخدام البيانات الشخصية'
+                  : '1. Data Collection & Use',
               content: isAr
                   ? 'نقوم بجمع البيانات الضرورية لتقديم الخدمات السياحية وحجوزات المسارات والفعاليات، وتشمل: الاسم، رقم الجوال، البريد الإلكتروني، وبيانات الحجز، وذلك لغرض إصدار التذاكر وتأكيد العمليات والتواصل معكم.'
                   : 'We collect essential information to facilitate tourist bookings, tickets, and seasonal experiences including your name, email, phone number, and booking preferences.',
@@ -85,7 +100,9 @@ class PrivacyPolicyScreen extends ConsumerWidget {
               textMuted: textMuted,
             ),
             _buildSection(
-              title: isAr ? '٢. أمان وسرية المعاملات المالية' : '2. Payment & Transaction Security',
+              title: isAr
+                  ? '٢. أمان وسرية المعاملات المالية'
+                  : '2. Payment & Transaction Security',
               content: isAr
                   ? 'تتم جميع العمليات المالية وعمليات الدفع عبر بوابات دفع إلكترونية معتمدة من البنك المركزي السعودي (ساما) وتخضع لأعلى معايير التشفير والأمان العالمية (PCI-DSS).'
                   : 'All electronic payments are processed through secure gateways certified by the Saudi Central Bank (SAMA) with top-tier PCI-DSS encryption standards.',
@@ -95,9 +112,11 @@ class PrivacyPolicyScreen extends ConsumerWidget {
               textMuted: textMuted,
             ),
             _buildSection(
-              title: isAr ? '٣. الموقع الجغرافي والخرائط' : '3. Location & Navigation Services',
+              title: isAr
+                  ? '٣. الموقع الجغرافي والخرائط'
+                  : '3. Location & Navigation Services',
               content: isAr
-                  ? 'يتم استخدام إحداثيات الموقع الجغرافي فقط عند طلب المسافر للوصول إلى محطات المسارات السياحية والمتاحف والفعاليات عبر تطبيقات الخرائط المعتمدة.'
+                  ? 'يتم استخدام إحداثيات الموقع الجغرافي فقط عند طلب المسافر للوصول إلى محطات الجولات السياحية والمتاحف والفعاليات عبر تطبيقات الخرائط المعتمدة.'
                   : 'Location data is only accessed when requesting navigation directions to trail stages, museums, or live event venues.',
               cardBg: cardBg,
               cardBorder: cardBorder,
@@ -105,7 +124,9 @@ class PrivacyPolicyScreen extends ConsumerWidget {
               textMuted: textMuted,
             ),
             _buildSection(
-              title: isAr ? '٤. مشاركة البيانات مع الشركاء' : '4. Third-Party Sharing',
+              title: isAr
+                  ? '٤. مشاركة البيانات مع الشركاء'
+                  : '4. Third-Party Sharing',
               content: isAr
                   ? 'لا نقوم ببيع أو تأجير بياناتكم لأي طرف ثالث. تتم مشاركة بيانات الحجز الأساسية فقط مع مزودي التجارب والمرشدين السياحيين المعتمدين لضمان تنفيذ خدمتكم بنجاح.'
                   : 'We do not sell or rent user data. Necessary booking details are shared exclusively with certified guides and experience hosts to execute your tour.',
@@ -115,7 +136,9 @@ class PrivacyPolicyScreen extends ConsumerWidget {
               textMuted: textMuted,
             ),
             _buildSection(
-              title: isAr ? '٥. حقوق المستخدم والتحكم بالبيانات' : '5. User Rights & Data Control',
+              title: isAr
+                  ? '٥. حقوق المستخدم والتحكم بالبيانات'
+                  : '5. User Rights & Data Control',
               content: isAr
                   ? 'يحق لكم في أي وقت مراجعة بياناتكم الشخصية، تحديثها من خلال صفحة تعديل الملف الشخصي، أو طلب حذف الحساب والتواصل مع فريق الخصوصية عبر: privacy@modeefe.sa'
                   : 'You maintain the right to review, update, or request deletion of your personal data at any time by contacting privacy@modeefe.sa.',
@@ -127,7 +150,9 @@ class PrivacyPolicyScreen extends ConsumerWidget {
             const SizedBox(height: 12),
             Center(
               child: Text(
-                isAr ? 'آخر تحديث: ٢٠٢٦ — منصة مُضيف للسياحة والتراث' : 'Last updated: 2026 — Modeef Platform',
+                isAr
+                    ? 'آخر تحديث: ٢٠٢٦ — منصة مُضيف للسياحة والتراث'
+                    : 'Last updated: 2026 — Modeef Platform',
                 style: GoogleFonts.cairo(color: textMuted, fontSize: 12),
               ),
             ),

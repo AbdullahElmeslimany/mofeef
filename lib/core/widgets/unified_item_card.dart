@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_colors.dart';
+import 'saudi_riyal_symbol.dart';
 
 class UnifiedItemCard extends StatelessWidget {
   final String title;
@@ -180,7 +181,7 @@ class UnifiedItemCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       // Price
-                      Text(
+                      CurrencyText(
                         price,
                         style: GoogleFonts.cairo(
                           color: textPrimary,

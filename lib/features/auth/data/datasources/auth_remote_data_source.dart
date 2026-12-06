@@ -19,7 +19,31 @@ abstract class AuthRemoteDataSource {
   Future<void> logout();
   Future<void> deleteAccount();
   Future<void> forgotPassword(String email);
+  Future<void> resetPassword({
+    required String email,
+    required String token,
+    required String password,
+    required String passwordConfirmation,
+  });
   Future<String> resendVerificationEmail(String email);
+  Future<Map<String, dynamic>> sendOtp({
+    required String phone,
+    required String purpose,
+  });
+  Future<UserModel> loginWithPhone({
+    required String phone,
+    required String code,
+    String deviceName = 'flutter-mobile',
+  });
+  Future<UserModel> registerWithPhone({
+    required String phone,
+    required String code,
+    required String firstName,
+    required String lastName,
+    String? email,
+    int term = 1,
+    String deviceName = 'flutter-mobile',
+  });
 }
 
 class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
@@ -60,10 +84,11 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       } catch (_) {}
     }
 
-    if (rawData is Map<String, dynamic>) {
-      final status = rawData['status'];
-      final code = rawData['code']?.toString();
-      final msg = rawData['message']?.toString();
+    if (rawData is Map) {
+      final dataMap = Map<String, dynamic>.from(rawData);
+      final status = dataMap['status'];
+      final code = dataMap['code']?.toString();
+      final msg = dataMap['message']?.toString();
 
       // Check if API returned status 0 or error code or HTTP error status
       if (status == 0 ||
@@ -87,8 +112,8 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
             (msg != null && msg.contains("account type isn't supported"))) {
           errorMsg =
               'هذا الحساب مخصص للإدارة أو المرشدين ولا يمكن استخدامه في تطبيق المسافرين';
-        } else if (rawData['errors'] is Map) {
-          final errMap = rawData['errors'] as Map;
+        } else if (dataMap['errors'] is Map) {
+          final errMap = dataMap['errors'] as Map;
           final first = errMap.values.firstOrNull;
           if (first is List && first.isNotEmpty) {
             errorMsg = first.first.toString();
@@ -102,15 +127,15 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       }
 
       // Check if user and token exist in response
-      final token = rawData['access_token'] ??
-          rawData['token'] ??
-          (rawData['user'] is Map ? rawData['user']['token'] : null);
+      final token = dataMap['access_token'] ??
+          dataMap['token'] ??
+          (dataMap['user'] is Map ? (dataMap['user'] as Map)['token'] : null);
 
       if (token == null || token.toString().isEmpty) {
         throw ServerFailure(msg ?? 'لم يتم استلام رمز الدخول من الخادم');
       }
 
-      return UserModel.fromJson(rawData);
+      return UserModel.fromJson(dataMap);
     }
 
     throw ServerFailure('استجابة غير صحيحة من الخادم');
@@ -247,7 +272,33 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       final status = data['status'];
       final msg = data['message']?.toString();
       if (status == 0 || status == false) {
-        throw ServerFailure(msg ?? 'فشل إرسال رابط استعادة كلمة المرور');
+        throw ServerFailure(msg ?? 'فشل إرسال رمز استعادة كلمة المرور');
+      }
+    }
+  }
+
+  @override
+  Future<void> resetPassword({
+    required String email,
+    required String token,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    final response = await _dio.post(
+      ApiEndpoints.resetPassword,
+      data: {
+        'email': email,
+        'token': token,
+        'password': password,
+        'password_confirmation': passwordConfirmation,
+      },
+    );
+    final data = response.data;
+    if (data is Map<String, dynamic>) {
+      final status = data['status'];
+      final msg = data['message']?.toString();
+      if (status == 0 || status == false) {
+        throw ServerFailure(msg ?? 'فشل إعادة تعيين كلمة المرور');
       }
     }
   }
@@ -279,6 +330,174 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     } on DioException catch (e) {
       throw ServerFailure.fromDioException(e);
     }
+  }
+
+  @override
+  Future<Map<String, dynamic>> sendOtp({
+    required String phone,
+    required String purpose,
+  }) async {
+    Response response;
+    try {
+      response = await _dio.post(
+        ApiEndpoints.phoneOtpSend,
+        data: {
+          'phone': phone,
+          'purpose': purpose,
+        },
+        options: Options(
+          validateStatus: (status) => status != null && status < 600,
+        ),
+      );
+      log('Send OTP response: ${response.data}');
+    } on DioException catch (e) {
+      throw ServerFailure.fromDioException(e);
+    } catch (e) {
+      throw ServerFailure(e.toString());
+    }
+
+    dynamic rawData = response.data;
+    if (rawData is String) {
+      try {
+        rawData = jsonDecode(rawData);
+      } catch (_) {}
+    }
+
+    if (rawData is Map<String, dynamic>) {
+      final status = rawData['status'];
+      if (status == 0 ||
+          status == false ||
+          (response.statusCode != null && response.statusCode! >= 400)) {
+        final errorMsg = ApiResponseHandler.extractErrorMessage(
+          rawData,
+          'فشل إرسال رمز التحقق، يرجى التأكد من رقم الجوال',
+        );
+        throw ServerFailure(errorMsg, response.statusCode);
+      }
+      return rawData;
+    }
+
+    throw ServerFailure('استجابة غير صحيحة من الخادم');
+  }
+
+  @override
+  Future<UserModel> loginWithPhone({
+    required String phone,
+    required String code,
+    String deviceName = 'flutter-mobile',
+  }) async {
+    Response response;
+    try {
+      response = await _dio.post(
+        ApiEndpoints.phoneLogin,
+        data: {
+          'phone': phone,
+          'code': code,
+          'device_name': deviceName,
+        },
+        options: Options(
+          validateStatus: (status) => status != null && status < 600,
+        ),
+      );
+      log('Login with phone response: ${response.data}');
+    } on DioException catch (e) {
+      throw ServerFailure.fromDioException(e);
+    } catch (e) {
+      throw ServerFailure(e.toString());
+    }
+
+    dynamic rawData = response.data;
+    if (rawData is String) {
+      try {
+        rawData = jsonDecode(rawData);
+      } catch (_) {}
+    }
+
+    if (rawData is Map) {
+      final dataMap = Map<String, dynamic>.from(rawData);
+      final status = dataMap['status'];
+      if (status == 0 ||
+          status == false ||
+          (response.statusCode != null && response.statusCode! >= 400)) {
+        final errorMsg = ApiResponseHandler.extractErrorMessage(
+          dataMap,
+          'فشل تسجيل الدخول برقم الجوال، يرجى التأكد من الرمز المدخل',
+        );
+        throw ServerFailure(errorMsg, response.statusCode);
+      }
+
+      final token = dataMap['access_token'] ??
+          dataMap['token'] ??
+          (dataMap['user'] is Map ? (dataMap['user'] as Map)['token'] : null);
+
+      if (token == null || token.toString().isEmpty) {
+        throw ServerFailure('لم يتم استلام رمز الدخول من الخادم');
+      }
+
+      return UserModel.fromJson(dataMap);
+    }
+
+    throw ServerFailure('استجابة غير صحيحة من الخادم');
+  }
+
+  @override
+  Future<UserModel> registerWithPhone({
+    required String phone,
+    required String code,
+    required String firstName,
+    required String lastName,
+    String? email,
+    int term = 1,
+    String deviceName = 'flutter-mobile',
+  }) async {
+    Response response;
+    try {
+      response = await _dio.post(
+        ApiEndpoints.phoneRegister,
+        data: {
+          'phone': phone,
+          'code': code,
+          'first_name': firstName,
+          'last_name': lastName,
+          if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
+          'term': term,
+          'device_name': deviceName,
+        },
+        options: Options(
+          validateStatus: (status) => status != null && status < 600,
+        ),
+      );
+      log('Register with phone response: ${response.data}');
+    } on DioException catch (e) {
+      throw ServerFailure.fromDioException(e);
+    } catch (e) {
+      throw ServerFailure(e.toString());
+    }
+
+    dynamic rawData = response.data;
+    if (rawData is String) {
+      try {
+        rawData = jsonDecode(rawData);
+      } catch (_) {}
+    }
+
+    if (rawData is Map) {
+      final dataMap = Map<String, dynamic>.from(rawData);
+      final status = dataMap['status'];
+      if (status == 0 ||
+          status == false ||
+          (response.statusCode != null && response.statusCode! >= 400)) {
+        final errorMsg = ApiResponseHandler.extractErrorMessage(
+          dataMap,
+          'فشل إنشاء الحساب برقم الجوال، يرجى المحاولة لاحقاً',
+        );
+        throw ServerFailure(errorMsg, response.statusCode);
+      }
+
+      return UserModel.fromJson(dataMap);
+    }
+
+    throw ServerFailure('استجابة غير صحيحة من الخادم');
   }
 }
 

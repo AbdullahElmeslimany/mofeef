@@ -45,37 +45,73 @@ class FaqItem {
     }
 
     final lower = rawTitle.toLowerCase().trim();
-    if (lower.contains('wear') || lower.contains('dress code') || lower.contains('clothing')) {
+    if (lower.contains('end') || lower.contains('conclude')) {
+      return 'متى وأين تنتهي الجولة السياحية؟';
+    }
+    if (lower.contains('start') ||
+        lower.contains('begin') ||
+        lower.contains('depart')) {
+      return 'متى وأين تبدأ الجولة ونقطة الانطلاق؟';
+    }
+    if (lower.contains('airport') || lower.contains('transfer')) {
+      return 'هل تتوفر خدمات النقل والاستقبال؟';
+    }
+    if (lower.contains('age') || lower.contains('old')) {
+      return 'ما هي الفئات العمرية المسموح لها بالمشاركة؟';
+    }
+    if (lower.contains('wear') ||
+        lower.contains('dress code') ||
+        lower.contains('clothing')) {
       return 'ما هي الملابس المناسبة للجولة؟';
     }
-    if (lower.contains('children') || lower.contains('kids') || lower.contains('family') || lower.contains('age')) {
+    if (lower.contains('children') ||
+        lower.contains('kids') ||
+        lower.contains('family')) {
       return 'هل الجولة مناسبة للأطفال والعائلات؟';
     }
     if (lower.contains('cancel') || lower.contains('refund')) {
       return 'ما هي سياسة الإلغاء والاسترجاع؟';
     }
-    if (lower.contains('transport') || lower.contains('pick up') || lower.contains('pickup') || lower.contains('transfer') || lower.contains('car')) {
+    if (lower.contains('transport') ||
+        lower.contains('pick up') ||
+        lower.contains('pickup') ||
+        lower.contains('car')) {
       return 'هل تشمل الجولة المواصلات والتنقل؟';
     }
-    if (lower.contains('bring') || lower.contains('what to pack') || lower.contains('what should i bring')) {
+    if (lower.contains('bring') ||
+        lower.contains('what to pack') ||
+        lower.contains('what should i bring')) {
       return 'ما الذي يجب إحضاره معي أثناء الرحلة؟';
     }
-    if (lower.contains('guide') || lower.contains('meet') || lower.contains('meeting point')) {
+    if (lower.contains('guide') ||
+        lower.contains('meet') ||
+        lower.contains('meeting point')) {
       return 'أين نقطة الالتقاء مع المرشد السياحي؟';
     }
     if (lower.contains('weather') || lower.contains('rain')) {
       return 'ما هي الإجراءات في حال تغير الأحوال الجوية؟';
     }
-    if (lower.contains('food') || lower.contains('drink') || lower.contains('meal') || lower.contains('lunch') || lower.contains('dinner')) {
+    if (lower.contains('food') ||
+        lower.contains('drink') ||
+        lower.contains('meal') ||
+        lower.contains('lunch') ||
+        lower.contains('dinner')) {
       return 'هل تشمل الجولة الوجبات والمشروبات والضيافة؟';
     }
-    if (lower.contains('health') || lower.contains('physical') || lower.contains('fitness') || lower.contains('wheelchair') || lower.contains('accessibility')) {
+    if (lower.contains('health') ||
+        lower.contains('physical') ||
+        lower.contains('fitness') ||
+        lower.contains('wheelchair') ||
+        lower.contains('accessibility')) {
       return 'هل تتطلب الجولة لياقة بدنية أو مناسبة لذوي الإعاقة؟';
     }
     if (lower.contains('photo') || lower.contains('camera')) {
       return 'هل التصوير مسموح في مواقع الجولة؟';
     }
-    if (lower.contains('time') || lower.contains('duration') || lower.contains('hours') || lower.contains('schedule')) {
+    if (lower.contains('time') ||
+        lower.contains('duration') ||
+        lower.contains('hours') ||
+        lower.contains('schedule')) {
       return 'كم تبلغ مدة الجولة ومواعيد الانطلاق؟';
     }
     return rawTitle;
@@ -91,16 +127,42 @@ class FaqItem {
     final lowerTitle = rawTitle.toLowerCase().trim();
     final lowerContent = rawContent.toLowerCase().trim();
 
-    if (lowerTitle.contains('wear') || lowerTitle.contains('dress code') || lowerContent.contains('clothing')) {
+    if (lowerTitle.contains('end') ||
+        lowerContent.contains('conclude') ||
+        lowerContent.contains('depart at any time')) {
+      return 'تختتم الجولة وفق الجدول الزمني المحدد عند آخر محطة في المسار، مع توفير خيارات النقل أو التوديع وفق رغبة المشاركين.';
+    }
+    if (lowerTitle.contains('start') ||
+        lowerContent.contains('arrivals') ||
+        lowerContent.contains('welcome meeting')) {
+      return 'تبدأ الجولة في الموعد المحدد عند نقطة التجمع المحددة، وسيتم تزويدكم بالإحداثيات الدقيقة ورابط الموقع عبر التطبيق قبل موعد الانطلاق.';
+    }
+    if (lowerTitle.contains('airport') ||
+        lowerTitle.contains('transfer') ||
+        lowerContent.contains('airport transfer')) {
+      return 'تشمل الجولة وسيلة مواصلات خاصة للتنقل بين معالم المسار، ويمكن ترتيب خدمات النقل من وإلى المطار أو مقر الإقامة كخدمة إضافية.';
+    }
+    if (lowerTitle.contains('age') ||
+        lowerContent.contains('age range') ||
+        lowerContent.contains('years old')) {
+      return 'الجولة مهيأة لمختلف الفئات العمرية، مع إمكانية مشاركة الأطفال وكبار السن مع مرافقيهم للاستمتاع بمسار آمن وميسر.';
+    }
+    if (lowerTitle.contains('wear') ||
+        lowerTitle.contains('dress code') ||
+        lowerContent.contains('clothing')) {
       return 'يُنصح بارتداء ملابس مريحة وأحذية مناسبة للمشي الخارجي واستكشاف المعالم، مع مراعاة ملابس محتشمة ومناسبة لأجواء الطقس.';
     }
-    if (lowerTitle.contains('children') || lowerTitle.contains('kids') || lowerTitle.contains('family')) {
+    if (lowerTitle.contains('children') ||
+        lowerTitle.contains('kids') ||
+        lowerTitle.contains('family')) {
       return 'نعم، الجولة مهيأة وممتعة لكافة الأعمار والعائلات، ويُشترط مرافقة الوالدين للأطفال أثناء الفعاليات الميدانية.';
     }
     if (lowerTitle.contains('cancel') || lowerTitle.contains('refund')) {
       return 'يمكنك إلغاء الحجز مجاناً واسترداد كامل المبلغ قبل موعد الجولة بـ 24 ساعة على الأقل عبر التطبيق.';
     }
-    if (lowerTitle.contains('transport') || lowerTitle.contains('pick up') || lowerTitle.contains('pickup')) {
+    if (lowerTitle.contains('transport') ||
+        lowerTitle.contains('pick up') ||
+        lowerTitle.contains('pickup')) {
       return 'نعم، تشمل باقاتنا وسائل نقل مريحة ومكيفة حديثة تنطلق من نقاط التجمع الرئيسية وإعادتكم بعد انتهاء الجولة.';
     }
     if (lowerTitle.contains('bring') || lowerTitle.contains('pack')) {
@@ -112,7 +174,9 @@ class FaqItem {
     if (lowerTitle.contains('weather') || lowerTitle.contains('rain')) {
       return 'تستمر الجولات بانتظام، وفي الحالات الجوية الاستثنائية يتم إعادة الجدولة أو رد المبلغ كاملاً لضمان سلامتكم.';
     }
-    if (lowerTitle.contains('food') || lowerTitle.contains('drink') || lowerTitle.contains('meal')) {
+    if (lowerTitle.contains('food') ||
+        lowerTitle.contains('drink') ||
+        lowerTitle.contains('meal')) {
       return 'تتضمن الجولة القهوة السعودية الفاخرة والمياه والمشروبات المنعشة مع وجبة خفيفة حسب تفاصيل الباقة المحددة.';
     }
     return rawContent;
@@ -121,7 +185,8 @@ class FaqItem {
   factory FaqItem.fromJson(Map<String, dynamic> json) {
     return FaqItem(
       title: json['title_ar']?.toString() ?? json['title']?.toString() ?? '',
-      content: json['content_ar']?.toString() ?? json['content']?.toString() ?? '',
+      content:
+          json['content_ar']?.toString() ?? json['content']?.toString() ?? '',
     );
   }
 }
@@ -223,6 +288,10 @@ class TourModel {
   final List<ExtraPriceModel> extraPrices;
   final Map<String, dynamic>? openHours;
   final String? author;
+  final String objectModel;
+  final int minPeople;
+  final int maxPeople;
+  final List<String> tags;
 
   const TourModel({
     required this.id,
@@ -251,6 +320,10 @@ class TourModel {
     this.extraPrices = const [],
     this.openHours,
     this.author,
+    this.objectModel = 'tour',
+    this.minPeople = 1,
+    this.maxPeople = 18,
+    this.tags = const [],
   });
 
   String get formattedPrice => '${(salePrice ?? price).toStringAsFixed(0)} ﷼';
@@ -262,22 +335,30 @@ class TourModel {
     int parsedReviews = 12;
 
     if (json['review_score'] is Map) {
-      parsedRating = double.tryParse(json['review_score']['score_total']?.toString() ?? '4.8') ?? 4.8;
-      parsedReviews = int.tryParse(json['review_score']['total_review']?.toString() ?? '12') ?? 12;
+      parsedRating = double.tryParse(
+              json['review_score']['score_total']?.toString() ?? '4.8') ??
+          4.8;
+      parsedReviews = int.tryParse(
+              json['review_score']['total_review']?.toString() ?? '12') ??
+          12;
     } else if (json['review_score'] != null) {
-      parsedRating = double.tryParse(json['review_score']?.toString() ?? '4.8') ?? 4.8;
+      parsedRating =
+          double.tryParse(json['review_score']?.toString() ?? '4.8') ?? 4.8;
     }
 
     String? img = json['image_url']?.toString() ?? json['image']?.toString();
     if (img == null || img.isEmpty || img.contains('127.0.0.1')) {
-      img = 'https://images.unsplash.com/photo-1590073844006-33379778ae09?w=800&q=80';
+      img =
+          'https://images.unsplash.com/photo-1590073844006-33379778ae09?w=800&q=80';
     }
 
     // Gallery
     List<String> parsedGallery = [];
     if (json['gallery'] is List) {
       for (var item in (json['gallery'] as List)) {
-        if (item != null && item.toString().isNotEmpty && !item.toString().contains('127.0.0.1')) {
+        if (item != null &&
+            item.toString().isNotEmpty &&
+            !item.toString().contains('127.0.0.1')) {
           parsedGallery.add(item.toString());
         }
       }
@@ -341,26 +422,67 @@ class TourModel {
           parsedExtraPrices.add(ExtraPriceModel.fromJson(item));
         }
       }
+    } else if (json['extra_price'] is Map) {
+      for (var item in (json['extra_price'] as Map).values) {
+        if (item is Map<String, dynamic>) {
+          parsedExtraPrices.add(ExtraPriceModel.fromJson(item));
+        }
+      }
+    }
+
+    // Tags from terms
+    List<String> parsedTags = [];
+    if (json['terms'] is Map) {
+      final termsMap = json['terms'] as Map;
+      for (var entry in termsMap.values) {
+        if (entry is Map && entry['child'] is List) {
+          for (var ch in (entry['child'] as List)) {
+            if (ch is Map && ch['title'] != null) {
+              final t = ch['title'].toString();
+              if (!parsedTags.contains(t)) {
+                parsedTags.add(t);
+              }
+            }
+          }
+        }
+      }
     }
 
     return TourModel(
-      id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
-      title: json['title']?.toString() ?? json['name']?.toString() ?? 'مسار سياحي',
+      id: json['id'] is int
+          ? json['id']
+          : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
+      title:
+          json['title']?.toString() ?? json['name']?.toString() ?? 'مسار سياحي',
       slug: json['slug']?.toString(),
       content: json['content']?.toString() ?? json['desc']?.toString(),
       imageUrl: img,
       bannerUrl: json['banner_image']?.toString(),
       gallery: parsedGallery,
       price: double.tryParse(json['price']?.toString() ?? '0') ?? 0.0,
-      salePrice: json['sale_price'] != null ? double.tryParse(json['sale_price'].toString()) : null,
-      duration: json['duration']?.toString() ?? (json['duration_hours'] != null ? '${json['duration_hours']} ساعات' : null),
+      salePrice: json['sale_price'] != null
+          ? double.tryParse(json['sale_price'].toString())
+          : null,
+      duration: json['duration']?.toString() ??
+          (json['duration_hours'] != null
+              ? '${json['duration_hours']} ساعات'
+              : null),
       rating: parsedRating,
       reviewsCount: parsedReviews,
-      locationName: json['location'] is Map ? json['location']['name']?.toString() ?? json['location']['title']?.toString() : json['location']?.toString(),
+      locationName: json['location'] is Map
+          ? json['location']['name']?.toString() ??
+              json['location']['title']?.toString()
+          : json['location']?.toString(),
       address: json['address']?.toString(),
-      mapLat: json['map_lat'] != null ? double.tryParse(json['map_lat'].toString()) : null,
-      mapLng: json['map_lng'] != null ? double.tryParse(json['map_lng'].toString()) : null,
-      categoryName: json['category'] is Map ? json['category']['name']?.toString() : json['category']?.toString(),
+      mapLat: json['map_lat'] != null
+          ? double.tryParse(json['map_lat'].toString())
+          : null,
+      mapLng: json['map_lng'] != null
+          ? double.tryParse(json['map_lng'].toString())
+          : null,
+      categoryName: json['category'] is Map
+          ? json['category']['name']?.toString()
+          : json['category']?.toString(),
       isFeatured: json['is_featured'] == 1 || json['is_featured'] == true,
       itinerary: parsedItinerary,
       includes: parsedIncludes,
@@ -368,8 +490,16 @@ class TourModel {
       faqs: parsedFaqs,
       personTypes: parsedPersonTypes,
       extraPrices: parsedExtraPrices,
-      openHours: json['open_hours'] is Map<String, dynamic> ? json['open_hours'] as Map<String, dynamic> : null,
-      author: json['author'] is Map ? json['author']['name']?.toString() : json['author']?.toString(),
+      openHours: json['open_hours'] is Map<String, dynamic>
+          ? json['open_hours'] as Map<String, dynamic>
+          : null,
+      author: json['author'] is Map
+          ? json['author']['name']?.toString()
+          : json['author']?.toString(),
+      objectModel: json['object_model']?.toString() ?? 'tour',
+      minPeople: int.tryParse(json['min_people']?.toString() ?? '1') ?? 1,
+      maxPeople: int.tryParse(json['max_people']?.toString() ?? '18') ?? 18,
+      tags: parsedTags,
     );
   }
 }

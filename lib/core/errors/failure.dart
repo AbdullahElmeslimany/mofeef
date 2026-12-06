@@ -29,7 +29,9 @@ class ServerFailure extends Failure {
           } catch (_) {}
         }
 
-        String message = 'حدث خطأ في الخادم ($statusCode)';
+        String message = statusCode == 401
+            ? 'انتهت صلاحية الجلسة، يرجى تسجيل الدخول مجدداً'
+            : 'حدث خطأ في الخادم ($statusCode)';
         if (data is Map) {
           final code = data['code']?.toString();
           final rawMsg = (data['message'] ?? data['error'])?.toString();
@@ -38,6 +40,10 @@ class ServerFailure extends Failure {
               rawMsg == 'Password is not correct' ||
               (rawMsg != null && rawMsg.toLowerCase().contains('password is not correct'))) {
             message = 'كلمة المرور أو البريد الإلكتروني غير صحيح';
+          } else if (code == 'unauthenticated' ||
+              statusCode == 401 ||
+              (rawMsg != null && rawMsg.toLowerCase().contains('unauthenticated'))) {
+            message = 'انتهت صلاحية الجلسة، يرجى تسجيل الدخول مجدداً';
           } else if (code == 'email_not_verified' ||
               (rawMsg != null && rawMsg.contains('email_not_verified'))) {
             message = (rawMsg != null && rawMsg.isNotEmpty)
@@ -55,7 +61,9 @@ class ServerFailure extends Failure {
               message = firstVal.toString();
             }
           } else if (rawMsg != null && rawMsg.isNotEmpty) {
-            message = rawMsg;
+            message = rawMsg.toLowerCase().contains('unauthenticated')
+                ? 'انتهت صلاحية الجلسة، يرجى تسجيل الدخول مجدداً'
+                : rawMsg;
           }
         }
         return ServerFailure(message, statusCode);
@@ -87,6 +95,9 @@ class ServerFailure extends Failure {
             return const ServerFailure('كلمة المرور أو البريد الإلكتروني غير صحيح');
           }
           if (rawMsg != null && rawMsg.isNotEmpty) {
+            if (rawMsg.toLowerCase().contains('unauthenticated') || code == 'unauthenticated') {
+              return const ServerFailure('انتهت صلاحية الجلسة، يرجى تسجيل الدخول مجدداً');
+            }
             return ServerFailure(rawMsg);
           }
         }

@@ -40,6 +40,40 @@ class ApiResponseHandler {
     if (code == 'invalid_current_password') {
       return 'كلمة المرور الحالية غير صحيحة';
     }
+    if (code == 'phone_invalid') {
+      return 'يرجى إدخال رقم جوال صحيح';
+    }
+    if (code == 'phone_not_registered') {
+      return 'رقم الهاتف غير مسجل، يرجى إنشاء حساب أولاً';
+    }
+    if (code == 'phone_taken') {
+      return 'رقم الهاتف مسجل بالفعل، يرجى تسجيل الدخول بدلاً من ذلك';
+    }
+    if (code == 'otp_invalid') {
+      return 'رمز التحقق غير صحيح، يرجى التأكد وإعادة المحاولة';
+    }
+    if (code == 'otp_expired') {
+      return 'انتهت صلاحية رمز التحقق، يرجى طلب رمز جديد';
+    }
+    if (code == 'otp_too_many_attempts') {
+      return 'تم استنفاد عدد محاولات إدخال الرمز، يرجى طلب رمز جديد';
+    }
+    if (code == 'otp_cooldown') {
+      final msg = map['message']?.toString();
+      return msg ?? 'يرجى الانتظار قليلاً قبل طلب رمز جديد';
+    }
+    if (code == 'rate_limited') {
+      return 'تم تجاوز الحد المسموح من المحاولات، يرجى المحاولة لاحقاً';
+    }
+    if (code == 'otp_delivery_failed') {
+      return 'تعذر إرسال رمز التحقق عبر الرسائل النصية، يرجى المحاولة لاحقاً';
+    }
+    if (code == 'account_inactive') {
+      return 'هذا الحساب معطل، يرجى التواصل مع الدعم الفني';
+    }
+    if (code == 'registration_closed') {
+      return 'التسجيل غير متاح حالياً';
+    }
     if (code == 'email_not_verified') {
       final msg = map['message']?.toString();
       if (msg != null && msg.trim().isNotEmpty) {
@@ -50,6 +84,9 @@ class ApiResponseHandler {
       }
       return 'يرجى التحقق من بريدك الإلكتروني قبل المتابعة.';
     }
+    if (code == 'unauthenticated') {
+      return 'انتهت صلاحية الجلسة، يرجى تسجيل الدخول مجدداً';
+    }
     if (code == 'account_not_allowed') {
       return 'هذا الحساب مخصص للإدارة أو المرشدين ولا يمكن استخدامه في تطبيق المسافرين';
     }
@@ -59,6 +96,9 @@ class ApiResponseHandler {
     if (msg is String && msg.trim().isNotEmpty) {
       if (msg.contains('Password is not correct')) {
         return 'كلمة المرور غير صحيحة';
+      }
+      if (msg.toLowerCase().contains('unauthenticated')) {
+        return 'انتهت صلاحية الجلسة، يرجى تسجيل الدخول مجدداً';
       }
       return msg;
     }

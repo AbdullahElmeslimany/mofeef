@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:modeef/core/network/api_endpoints.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/locale_provider.dart';
 import '../../discovery/data/models/discovery_models.dart';
@@ -25,7 +26,7 @@ class _LocationsListScreenState extends ConsumerState<LocationsListScreen> {
       name: 'مكة المكرمة',
       slug: 'تراث وإسلامي',
       imageUrl:
-          'https://staging.modeef-e.com/uploads/0000/6/2026/06/03/1395849838834267800-jpg-webp.jpg',
+          '${ApiEndpoints.baseUrlB}/uploads/0000/6/2026/06/03/1395849838834267800-jpg-webp.jpg',
       bannerUrl:
           'https://images.unsplash.com/photo-1590073844006-33379778ae09?w=800&q=80',
     ),
@@ -34,7 +35,7 @@ class _LocationsListScreenState extends ConsumerState<LocationsListScreen> {
       name: 'المدينة المنورة',
       slug: 'تراث وإسلامي',
       imageUrl:
-          'https://staging.modeef-e.com/uploads/0000/6/2026/06/03/almzarat-aldyny.jpg',
+          '${ApiEndpoints.baseUrlB}/uploads/0000/6/2026/06/03/almzarat-aldyny.jpg',
       bannerUrl:
           'https://images.unsplash.com/photo-1590073844006-33379778ae09?w=800&q=80',
     ),
@@ -110,8 +111,18 @@ class _LocationsListScreenState extends ConsumerState<LocationsListScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new, color: textPrimary, size: 20),
-          onPressed: () => context.pop(),
+          icon: Icon(
+            isAr ? Icons.arrow_back_ios_new_rounded : Icons.arrow_back_ios_new_rounded,
+            color: textPrimary,
+            size: 20,
+          ),
+          onPressed: () {
+            if (Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            } else {
+              context.go('/home');
+            }
+          },
         ),
         title: Text(
           isAr ? 'الوجهات السياحية السعودية' : 'Saudi Destinations',

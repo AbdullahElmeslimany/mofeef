@@ -32,8 +32,10 @@ class _EventListScreenState extends ConsumerState<EventListScreen> {
 
     final bg = isDark ? AppColors.darkBackground : AppColors.lightBackground;
     final cardBorder = isDark ? AppColors.darkBorder : AppColors.lightBorder;
-    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final textMuted = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textPrimary =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textMuted =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
     final inputBg = isDark ? const Color(0xFF191222) : const Color(0xFFF7F4F9);
 
     return Scaffold(
@@ -42,8 +44,18 @@ class _EventListScreenState extends ConsumerState<EventListScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new, color: textPrimary, size: 20),
-          onPressed: () => context.pop(),
+          icon: Icon(
+            isAr ? Icons.arrow_back_ios_new_rounded : Icons.arrow_back_ios_new_rounded,
+            color: textPrimary,
+            size: 20,
+          ),
+          onPressed: () {
+            if (Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            } else {
+              context.go('/home');
+            }
+          },
         ),
         title: Text(
           isAr ? 'الفعاليات والمواسم السعودية' : 'Saudi Events & Seasons',
@@ -79,15 +91,18 @@ class _EventListScreenState extends ConsumerState<EventListScreen> {
                     color: textMuted.withValues(alpha: 0.7),
                     fontSize: 13,
                   ),
-                  prefixIcon: const Icon(Icons.search, color: AppColors.primaryMauve, size: 22),
+                  prefixIcon: const Icon(Icons.search,
+                      color: AppColors.primaryMauve, size: 22),
                   suffixIcon: _searchController.text.isNotEmpty
                       ? IconButton(
                           icon: Icon(Icons.clear, color: textMuted, size: 18),
-                          onPressed: () => setState(() => _searchController.clear()),
+                          onPressed: () =>
+                              setState(() => _searchController.clear()),
                         )
                       : null,
                   border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 ),
               ),
             ),
@@ -106,21 +121,88 @@ class _EventListScreenState extends ConsumerState<EventListScreen> {
                 }).toList();
 
                 if (filtered.isEmpty) {
+                  final isSearching = query.isNotEmpty;
                   return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.event_busy_outlined, color: textMuted, size: 54),
-                        const SizedBox(height: 14),
-                        Text(
-                          isAr ? 'لا توجد فعاليات مطابقة للبحث' : 'No events found',
-                          style: GoogleFonts.cairo(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: textPrimary,
+                    child: Padding(
+                      padding: const EdgeInsets.all(32.0),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color:
+                                  AppColors.primaryMauve.withValues(alpha: 0.1),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                                Icons.confirmation_number_outlined,
+                                color: AppColors.primaryMauve,
+                                size: 48),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 18),
+                          Text(
+                            isSearching
+                                ? (isAr
+                                    ? 'لا توجد فعاليات مطابقة للبحث'
+                                    : 'No events found')
+                                : (isAr
+                                    ? 'الفعاليات والمواسم'
+                                    : 'Events & Seasons'),
+                            style: GoogleFonts.cairo(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: textPrimary,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            isSearching
+                                ? (isAr
+                                    ? 'جرب البحث بكلمات أخرى'
+                                    : 'Try searching with different terms')
+                                : (isAr
+                                    ? 'لا توجد فعاليات نشطة في هذا الوقت، تابعنا لمعرفة الفعاليات القادمة أو استكشف المسارات'
+                                    : 'No active events currently. Explore our tourist trails.'),
+                            style: GoogleFonts.cairo(
+                                fontSize: 13, color: textMuted, height: 1.5),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 22),
+                            ElevatedButton(
+                              onPressed: () {
+                                if (isSearching) {
+                                  _searchController.clear();
+                                  setState(() {});
+                                } else {
+                                  context.push('/trails');
+                                }
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primaryMauve,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 20, vertical: 8),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14)),
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  isSearching
+                                      ? (isAr ? 'إعادة ضبط البحث' : 'Reset Search')
+                                      : (isAr
+                                          ? 'تصفح الجولات السياحية'
+                                          : 'Explore Trails'),
+                                  style: GoogleFonts.cairo(
+                                      fontWeight: FontWeight.bold,
+                                      height: 1.25),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   );
                 }
@@ -128,7 +210,8 @@ class _EventListScreenState extends ConsumerState<EventListScreen> {
                 return ListView.separated(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
                   itemCount: filtered.length,
-                  separatorBuilder: (context, index) => const SizedBox(height: 12),
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: 12),
                   itemBuilder: (context, index) {
                     final ev = filtered[index];
                     return UnifiedItemCard(

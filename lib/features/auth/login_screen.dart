@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,34 +8,117 @@ import '../../core/constants/app_colors.dart';
 import '../../core/localization/locale_provider.dart';
 import '../../core/widgets/custom_button.dart';
 import 'auth_provider.dart';
+import 'widgets/country_code_picker.dart';
 import '../booking/data/booking_repository.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  final String? initialEmail;
+  final String? initialPassword;
+  final bool autoLogin;
+
+  const LoginScreen({
+    super.key,
+    this.initialEmail,
+    this.initialPassword,
+    this.autoLogin = false,
+  });
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  bool _isSignUp = false;
-  bool _obscurePassword = true;
+  // 0: Email, 1: Phone
+  int _loginTab = 0;
 
-  final _nameController = TextEditingController();
+  // Controllers for Email Login
   final _emailController = TextEditingController();
-  final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
+  bool _obscurePassword = true;
+  bool _rememberMe = false;
+
+  // Controllers & State for Phone Login
+  final _phoneController = TextEditingController();
+  final _otpController = TextEditingController();
+  CountryCodeModel _selectedCountry = kDefaultCountry;
+  bool _otpSent = false;
+  String? _phoneError;
+  int _resendCountdown = 60;
+  Timer? _resendTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialEmail != null && widget.initialEmail!.isNotEmpty) {
+      _emailController.text = widget.initialEmail!;
+    }
+    if (widget.initialPassword != null && widget.initialPassword!.isNotEmpty) {
+      _passwordController.text = widget.initialPassword!;
+    }
+    if (widget.autoLogin &&
+        widget.initialEmail != null &&
+        widget.initialPassword != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          final isAr = ref.read(localeProvider).languageCode == 'ar';
+          _handleEmailLogin(isAr);
+        }
+      });
+    }
+  }
 
   @override
   void dispose() {
-    _nameController.dispose();
     _emailController.dispose();
-    _phoneController.dispose();
     _passwordController.dispose();
+    _phoneController.dispose();
+    _otpController.dispose();
+    _resendTimer?.cancel();
     super.dispose();
   }
 
-  void _handleAuthSubmit(bool isAr) async {
+  String _normalizePhone(String raw) {
+    var digits = raw.replaceAll(RegExp(r'\D'), '');
+    final dialDigits = _selectedCountry.dialCode.replaceAll('+', '');
+    if (digits.startsWith(dialDigits)) {
+      digits = digits.substring(dialDigits.length);
+    }
+    if (digits.startsWith('0')) digits = digits.substring(1);
+    return '${_selectedCountry.dialCode}$digits';
+  }
+
+  bool _isValidPhone(String raw) {
+    var digits = raw.replaceAll(RegExp(r'\D'), '');
+    final dialDigits = _selectedCountry.dialCode.replaceAll('+', '');
+    if (digits.startsWith(dialDigits)) {
+      digits = digits.substring(dialDigits.length);
+    }
+    if (digits.startsWith('0')) digits = digits.substring(1);
+
+    if (_selectedCountry.dialCode == '+966') {
+      return digits.length == 9 && digits.startsWith('5');
+    }
+    return digits.length >= 7 && digits.length <= 13;
+  }
+
+  void _startResendTimer() {
+    _resendTimer?.cancel();
+    setState(() => _resendCountdown = 60);
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_resendCountdown > 1) {
+        setState(() => _resendCountdown--);
+      } else {
+        setState(() => _resendCountdown = 0);
+        timer.cancel();
+      }
+    });
+  }
+
+  void _handleEmailLogin(bool isAr) async {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
 
@@ -45,6 +129,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             isAr
                 ? 'يرجى إدخال البريد الإلكتروني وكلمة المرور'
                 : 'Please enter your email and password',
+            style: GoogleFonts.cairo(),
           ),
           backgroundColor: AppColors.error,
         ),
@@ -52,79 +137,150 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       return;
     }
 
-    if (_isSignUp) {
-      final name = _nameController.text.trim();
-      final phone = _phoneController.text.trim();
-      final success = await ref.read(authProvider.notifier).register({
-        'first_name': name.isNotEmpty ? name.split(' ').first : 'مسافر',
-        'last_name': name.split(' ').length > 1
-            ? name.split(' ').sublist(1).join(' ')
-            : 'مُضيف',
-        'email': email,
-        'password': password,
-        'phone': phone,
-      });
+    final success =
+        await ref.read(authProvider.notifier).login(email, password);
+    if (success && mounted) {
+      ref.invalidate(bookingHistoryProvider(''));
+      ref.invalidate(myTicketsProvider);
+      context.go('/home');
+    } else if (mounted) {
+      final error = ref.read(authProvider).errorMessage;
+      final isEmailNotVerified = error != null &&
+          (error.contains('التحقق') || error.toLowerCase().contains('verify'));
 
-      if (success && mounted) {
-        ref.invalidate(bookingHistoryProvider(''));
-        ref.invalidate(myTicketsProvider);
-        context.go('/home');
-      } else if (mounted) {
-        final error = ref.read(authProvider).errorMessage;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-                error ?? (isAr ? 'فشل إنشاء الحساب' : 'Registration failed')),
-            backgroundColor: AppColors.error,
-          ),
-        );
-      }
-    } else {
-      final success =
-          await ref.read(authProvider.notifier).login(email, password);
-      if (success && mounted) {
-        ref.invalidate(bookingHistoryProvider(''));
-        ref.invalidate(myTicketsProvider);
-        context.go('/home');
-      } else if (mounted) {
-        final error = ref.read(authProvider).errorMessage;
-        final isEmailNotVerified = error != null &&
-            (error.contains('التحقق') ||
-                error.toLowerCase().contains('verify'));
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(error ??
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error ??
                 (isAr
                     ? 'فشل تسجيل الدخول، يرجى التأكد من البيانات'
-                    : 'Login failed, please verify your credentials')),
-            backgroundColor: AppColors.error,
-            duration: Duration(seconds: isEmailNotVerified ? 8 : 4),
-            action: isEmailNotVerified
-                ? SnackBarAction(
-                    label: isAr ? 'إعادة الإرسال' : 'Resend',
-                    textColor: Colors.white,
-                    onPressed: () async {
-                      final msg = await ref
-                          .read(authProvider.notifier)
-                          .resendVerificationEmail(email);
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(msg ??
+                    : 'Login failed, please verify your credentials'),
+            style: GoogleFonts.cairo(),
+          ),
+          backgroundColor: AppColors.error,
+          duration: Duration(seconds: isEmailNotVerified ? 8 : 4),
+          action: isEmailNotVerified
+              ? SnackBarAction(
+                  label: isAr ? 'إعادة الإرسال' : 'Resend',
+                  textColor: Colors.white,
+                  onPressed: () async {
+                    final msg = await ref
+                        .read(authProvider.notifier)
+                        .resendVerificationEmail(email);
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            msg ??
                                 (isAr
                                     ? 'تم إرسال رابط التحقق'
-                                    : 'Verification link sent')),
-                            backgroundColor: AppColors.success,
+                                    : 'Verification link sent'),
+                            style: GoogleFonts.cairo(),
                           ),
-                        );
-                      }
-                    },
-                  )
-                : null,
-          ),
+                          backgroundColor: AppColors.success,
+                        ),
+                      );
+                    }
+                  },
+                )
+              : null,
+        ),
+      );
+    }
+  }
+
+  void _handleSendPhoneOtp(bool isAr) async {
+    final rawPhone = _phoneController.text.trim();
+
+    if (!_isValidPhone(rawPhone)) {
+      setState(() {
+        _phoneError = isAr
+            ? (_selectedCountry.dialCode == '+966'
+                ? 'يرجى إدخال رقم هاتف سعودي صحيح يبدأ بـ 5 ويتكون من 9 أرقام'
+                : 'يرجى إدخال رقم هاتف صحيح')
+            : (_selectedCountry.dialCode == '+966'
+                ? 'Please enter a valid 9-digit Saudi phone starting with 5'
+                : 'Please enter a valid phone number');
+      });
+      return;
+    }
+
+    setState(() => _phoneError = null);
+    final formatted = _normalizePhone(rawPhone);
+
+    final res = await ref.read(authProvider.notifier).sendOtp(
+          phone: formatted,
+          purpose: 'login',
         );
-      }
+
+    if (res != null && mounted) {
+      setState(() {
+        _otpSent = true;
+        _phoneError = null;
+      });
+      _startResendTimer();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAr
+                ? 'تم إرسال رمز التحقق بنجاح إلى هاتفك'
+                : 'Verification code sent to your phone',
+            style: GoogleFonts.cairo(),
+          ),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } else if (mounted) {
+      final error = ref.read(authProvider).errorMessage;
+      setState(() {
+        _phoneError = error ??
+            (isAr
+                ? 'تعذر إرسال رمز التحقق'
+                : 'Failed to send verification code');
+      });
+    }
+  }
+
+  void _handleVerifyPhoneLogin(bool isAr) async {
+    final rawPhone = _phoneController.text.trim();
+    final code = _otpController.text.trim();
+
+    if (code.isEmpty || code.length < 4) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAr
+                ? 'يرجى إدخال رمز التحقق المكون من 6 أرقام'
+                : 'Please enter the 6-digit verification code',
+            style: GoogleFonts.cairo(),
+          ),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    final formatted = _normalizePhone(rawPhone);
+    final success = await ref.read(authProvider.notifier).loginWithPhone(
+          phone: formatted,
+          code: code,
+        );
+
+    if (success && mounted) {
+      ref.invalidate(bookingHistoryProvider(''));
+      ref.invalidate(myTicketsProvider);
+      context.go('/home');
+    } else if (mounted) {
+      final error = ref.read(authProvider).errorMessage;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error ?? (isAr ? 'رمز التحقق غير صحيح' : 'Invalid code'),
+            style: GoogleFonts.cairo(),
+          ),
+          backgroundColor: AppColors.error,
+        ),
+      );
     }
   }
 
@@ -137,7 +293,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     final cardBg = isDark ? AppColors.darkCard : AppColors.lightCard;
     final cardBorder = isDark ? AppColors.darkBorder : AppColors.lightBorder;
-    final inputBg = isDark ? const Color(0xFF120E1A) : const Color(0xFFF7F3FB);
+    final inputBg = isDark ? const Color(0xFF14191F) : const Color(0xFFF7F3FB);
     final textPrimary =
         isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textMuted =
@@ -154,12 +310,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         body: SingleChildScrollView(
           child: Column(
             children: [
-              // 1. Heritage Photo Hero Section (From Figma 01 · تسجيل الدخول)
+              // 1. Heritage Photo Hero Section
               Stack(
                 children: [
-                  // Diriyah At-Turaif Background Image
                   SizedBox(
-                    height: 290,
+                    height: 270,
                     width: double.infinity,
                     child: Image.asset(
                       'assets/images/home_hero_bg.jpg',
@@ -170,8 +325,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                   ),
-
-                  // Dark / Violet Gradient Overlay
                   Positioned.fill(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
@@ -179,20 +332,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           colors: [
-                            Colors.black.withOpacity(0.20),
-                            const Color(0xFF0E0B12).withOpacity(0.55),
+                            Colors.black.withValues(alpha: 0.20),
+                            const Color(0xFF0E0B12).withValues(alpha: 0.60),
                             (isDark
                                     ? const Color(0xFF0E0B12)
                                     : const Color(0xFFF1ECF5))
-                                .withOpacity(0.98),
+                                .withValues(alpha: 0.98),
                           ],
                           stops: const [0.0, 0.55, 1.0],
                         ),
                       ),
                     ),
                   ),
-
-                  // Hero Text & Rosette Gem Logo
                   SafeArea(
                     bottom: false,
                     child: Padding(
@@ -203,15 +354,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              // Gemstone Logo
                               Container(
                                 width: 44,
                                 height: 44,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: Colors.black.withOpacity(0.3),
+                                  color: Colors.black.withValues(alpha: 0.3),
                                   border: Border.all(
-                                    color: Colors.white.withOpacity(0.2),
+                                    color: Colors.white.withValues(alpha: 0.2),
                                   ),
                                 ),
                                 padding: const EdgeInsets.all(6),
@@ -225,8 +375,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   ),
                                 ),
                               ),
-
-                              // Language toggle pill
                               GestureDetector(
                                 onTap: () => ref
                                     .read(localeProvider.notifier)
@@ -235,10 +383,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 12, vertical: 6),
                                   decoration: BoxDecoration(
-                                    color: Colors.black.withOpacity(0.35),
+                                    color: Colors.black.withValues(alpha: 0.35),
                                     borderRadius: BorderRadius.circular(20),
                                     border: Border.all(
-                                      color: Colors.white.withOpacity(0.2),
+                                      color:
+                                          Colors.white.withValues(alpha: 0.2),
                                     ),
                                   ),
                                   child: Row(
@@ -261,13 +410,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 28),
-
-                          // Headline
+                          const SizedBox(height: 24),
                           Text(
-                            isAr
-                                ? 'أهلاً بك في مضـيـفي'
-                                : 'Welcome to Modeef-e',
+                            isAr ? 'تسجيل الدخول' : 'Sign In',
                             style: GoogleFonts.cairo(
                               fontSize: 26,
                               fontWeight: FontWeight.bold,
@@ -275,17 +420,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               height: 1.25,
                             ),
                           ),
-                          const SizedBox(height: 6),
-
-                          // Subtitle
+                          const SizedBox(height: 4),
                           Text(
                             isAr
-                                ? 'سجّل دخولك لتحفظ رحلاتك وتذاكرك في مكان واحد.'
-                                : 'Sign in to keep all your trips and tickets in one place.',
+                                ? 'أهلاً بعودتك إلى مُضيف'
+                                : 'Welcome back to Modeefe',
                             style: GoogleFonts.cairo(
-                              fontSize: 13,
+                              fontSize: 14,
                               fontWeight: FontWeight.w400,
-                              color: Colors.white.withOpacity(0.85),
+                              color: Colors.white.withValues(alpha: 0.85),
                             ),
                           ),
                         ],
@@ -295,7 +438,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ],
               ),
 
-              // 2. Auth Card (matching Figma)
+              // 2. Auth Card
               Transform.translate(
                 offset: const Offset(0, -18),
                 child: Container(
@@ -307,7 +450,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     border: Border.all(color: cardBorder, width: 1.2),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(isDark ? 0.35 : 0.08),
+                        color: Colors.black
+                            .withValues(alpha: isDark ? 0.35 : 0.08),
                         blurRadius: 20,
                         offset: const Offset(0, 8),
                       ),
@@ -316,208 +460,263 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Segmented Switch [تسجيل الدخول | حساب جديد]
-                      Container(
-                        height: 48,
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: inputBg,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: cardBorder),
-                        ),
-                        child: Row(
-                          children: [
-                            // Sign In Tab
-                            Expanded(
-                              child: GestureDetector(
-                                onTap: () => setState(() => _isSignUp = false),
-                                behavior: HitTestBehavior.opaque,
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 200),
-                                  decoration: BoxDecoration(
-                                    color: !_isSignUp
-                                        ? AppColors.primaryMauve
-                                        : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Center(
-                                    child: Text(
-                                      isAr ? 'تسجيل الدخول' : 'Sign In',
-                                      style: GoogleFonts.cairo(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
-                                        color: !_isSignUp
-                                            ? Colors.white
-                                            : textMuted,
-                                      ),
+                      // Segmented Switch [البريد الإلكتروني | الهاتف] (Matching Screenshot 1 & 2)
+                      _buildAuthModeTabs(
+                          isAr: isAr,
+                          isDark: isDark,
+                          cardBorder: cardBorder,
+                          inputBg: inputBg,
+                          textMuted: textMuted),
+                      const SizedBox(height: 22),
+
+                      // If Phone Login is selected
+                      if (_loginTab == 1) ...[
+                        // Error banner if any (Matching Screenshot 2)
+                        if (_phoneError != null) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF2A151D),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                  color: const Color(0xFF5A1D2B), width: 1.2),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.info_outline_rounded,
+                                    color: Color(0xFFFF7A8A), size: 18),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    _phoneError!,
+                                    style: GoogleFonts.cairo(
+                                      color: const Color(0xFFFF7A8A),
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ),
-                              ),
+                              ],
                             ),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
 
-                            // Sign Up Tab
-                            Expanded(
-                              child: GestureDetector(
-                                onTap: () => setState(() => _isSignUp = true),
-                                behavior: HitTestBehavior.opaque,
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 200),
-                                  decoration: BoxDecoration(
-                                    color: _isSignUp
-                                        ? AppColors.primaryMauve
-                                        : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(20),
+                        // Phone Input Field
+                        PhoneInputField(
+                          controller: _phoneController,
+                          label: isAr ? 'الهاتف' : 'Phone',
+                          isAr: isAr,
+                          isDark: isDark,
+                          cardBorder: cardBorder,
+                          inputBg: inputBg,
+                          textPrimary: textPrimary,
+                          textMuted: textMuted,
+                          isReadOnly: _otpSent,
+                          selectedCountry: _selectedCountry,
+                          onCountryChanged: (c) =>
+                              setState(() => _selectedCountry = c),
+                        ),
+
+                        // If OTP was sent
+                        if (_otpSent) ...[
+                          const SizedBox(height: 14),
+                          _buildInputField(
+                            context: context,
+                            controller: _otpController,
+                            label: isAr ? 'رمز التحقق' : 'Verification Code',
+                            hint: '••••••',
+                            icon: Icons.vpn_key_outlined,
+                            keyboardType: TextInputType.number,
+                          ),
+                          const SizedBox(height: 10),
+
+                          // Row: Sent info and Resend timer
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                '${isAr ? 'تم إرسال الرمز إلى' : 'Code sent to'} ${_normalizePhone(_phoneController.text)}',
+                                style: GoogleFonts.cairo(
+                                    color: textMuted, fontSize: 11),
+                              ),
+                              if (_resendCountdown > 0)
+                                Text(
+                                  '${isAr ? 'إعادة الإرسال بعد' : 'Resend in'} ${_resendCountdown} ${isAr ? 'ث' : 's'}',
+                                  style: GoogleFonts.cairo(
+                                    color: textMuted,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
                                   ),
-                                  child: Center(
-                                    child: Text(
-                                      isAr ? 'حساب جديد' : 'New Account',
-                                      style: GoogleFonts.cairo(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
-                                        color: _isSignUp
-                                            ? Colors.white
-                                            : textMuted,
-                                      ),
+                                )
+                              else
+                                GestureDetector(
+                                  onTap: () => _handleSendPhoneOtp(isAr),
+                                  child: Text(
+                                    isAr ? 'إعادة الإرسال' : 'Resend Code',
+                                    style: GoogleFonts.cairo(
+                                      color: const Color(0xFF00ADB5),
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.bold,
                                     ),
                                   ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Align(
+                            alignment: isAr
+                                ? Alignment.centerRight
+                                : Alignment.centerLeft,
+                            child: GestureDetector(
+                              onTap: () {
+                                setState(() {
+                                  _otpSent = false;
+                                  _otpController.clear();
+                                  _phoneError = null;
+                                });
+                              },
+                              child: Text(
+                                isAr
+                                    ? 'تغيير رقم الهاتف'
+                                    : 'Change Phone Number',
+                                style: GoogleFonts.cairo(
+                                  color: AppColors.accentGold,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+
+                        const SizedBox(height: 22),
+
+                        // Submit Button (Send Code or Login)
+                        CustomButton(
+                          text: _otpSent
+                              ? (isAr ? 'تسجيل الدخول' : 'Sign In')
+                              : (isAr ? 'إرسال الرمز' : 'Send Code'),
+                          isLoading: authState.isLoading,
+                          onPressed: () {
+                            if (_otpSent) {
+                              _handleVerifyPhoneLogin(isAr);
+                            } else {
+                              _handleSendPhoneOtp(isAr);
+                            }
+                          },
+                        ),
+                      ] else ...[
+                        // Email Field
+                        _buildInputField(
+                          context: context,
+                          controller: _emailController,
+                          label: isAr ? 'البريد الإلكتروني' : 'Email Address',
+                          hint: 'name@example.com',
+                          icon: Icons.mail_outline_rounded,
+                          keyboardType: TextInputType.emailAddress,
+                        ),
+                        const SizedBox(height: 14),
+
+                        // Password Field
+                        _buildInputField(
+                          context: context,
+                          controller: _passwordController,
+                          label: isAr ? 'كلمة المرور' : 'Password',
+                          hint: '••••••••',
+                          icon: Icons.lock_outline_rounded,
+                          isPassword: true,
+                          obscureText: _obscurePassword,
+                          onToggleVisibility: () => setState(
+                              () => _obscurePassword = !_obscurePassword),
+                        ),
+                        const SizedBox(height: 12),
+
+                        // Remember Me & Forgot Password Row (Matching Screenshot 1)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            GestureDetector(
+                              onTap: () =>
+                                  setState(() => _rememberMe = !_rememberMe),
+                              child: Row(
+                                children: [
+                                  SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: Checkbox(
+                                      value: _rememberMe,
+                                      onChanged: (val) => setState(
+                                          () => _rememberMe = val ?? false),
+                                      activeColor: AppColors.primaryMauve,
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(4)),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    isAr ? 'تذكرني' : 'Remember me',
+                                    style: GoogleFonts.cairo(
+                                      color: textPrimary,
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: () => context.push('/forgot-password'),
+                              child: Text(
+                                isAr ? 'نسيت كلمة المرور؟' : 'Forgot Password?',
+                                style: GoogleFonts.cairo(
+                                  color: const Color(0xFF00ADB5),
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
                             ),
                           ],
                         ),
-                      ),
-                      const SizedBox(height: 22),
+                        const SizedBox(height: 22),
 
-                      // Sign Up Fields (Name & Phone)
-                      if (_isSignUp) ...[
-                        _buildInputField(
-                          context: context,
-                          controller: _nameController,
-                          label: isAr ? 'الاسم الكامل' : 'Full Name',
-                          hint: isAr ? 'أدخل اسمك الكامل' : 'Enter your name',
-                          icon: Icons.person_outline_rounded,
+                        // Primary Submit Button
+                        CustomButton(
+                          text: isAr ? 'تسجيل الدخول' : 'Sign In',
+                          isLoading: authState.isLoading,
+                          onPressed: () => _handleEmailLogin(isAr),
                         ),
-                        const SizedBox(height: 14),
-                        _buildInputField(
-                          context: context,
-                          controller: _phoneController,
-                          label: isAr ? 'رقم الجوال' : 'Phone Number',
-                          hint: '05xxxxxxxx',
-                          icon: Icons.phone_outlined,
-                          keyboardType: TextInputType.phone,
-                        ),
-                        const SizedBox(height: 14),
                       ],
 
-                      // Email Field
-                      _buildInputField(
-                        context: context,
-                        controller: _emailController,
-                        label: isAr ? 'البريد الإلكتروني' : 'Email Address',
-                        hint: 'name@example.com',
-                        icon: Icons.mail_outline_rounded,
-                        keyboardType: TextInputType.emailAddress,
-                      ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 24),
 
-                      // Password Field
-                      _buildInputField(
-                        context: context,
-                        controller: _passwordController,
-                        label: isAr ? 'كلمة المرور' : 'Password',
-                        hint: '••••••••',
-                        icon: Icons.lock_outline_rounded,
-                        isPassword: true,
-                        obscureText: _obscurePassword,
-                        onToggleVisibility: () => setState(
-                            () => _obscurePassword = !_obscurePassword),
-                      ),
-
-                      // Forgot Password Link
-                      if (!_isSignUp) ...[
-                        const SizedBox(height: 10),
-                        Align(
-                          alignment: isAr
-                              ? Alignment.centerRight
-                              : Alignment.centerLeft,
-                          child: GestureDetector(
-                            onTap: () => context.push('/forgot-password'),
-                            child: Text(
-                              isAr ? 'نسيت كلمة المرور؟' : 'Forgot Password?',
-                              style: GoogleFonts.cairo(
-                                color: AppColors.accentGold,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.bold,
-                              ),
+                      // Don't have an account link (Matching Screenshot 2)
+                      Center(
+                        child: GestureDetector(
+                          onTap: () => context.go('/register'),
+                          child: RichText(
+                            text: TextSpan(
+                              style: GoogleFonts.cairo(fontSize: 13.5),
+                              children: [
+                                TextSpan(
+                                  text: isAr
+                                      ? 'ليس لديك حساب؟ '
+                                      : "Don't have an account? ",
+                                  style: TextStyle(color: textMuted),
+                                ),
+                                TextSpan(
+                                  text: isAr ? 'أنشئ حساباً جديداً' : 'Sign Up',
+                                  style: const TextStyle(
+                                    color: Color(0xFF00ADB5),
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                      ],
-                      const SizedBox(height: 20),
-
-                      // Primary Submit Button
-                      CustomButton(
-                        text: _isSignUp
-                            ? (isAr ? 'إنشاء حساب جديد' : 'Create Account')
-                            : (isAr ? 'تسجيل الدخول' : 'Sign In'),
-                        isLoading: authState.isLoading,
-                        onPressed: () => _handleAuthSubmit(isAr),
                       ),
-                      const SizedBox(height: 20),
-
-                      // Divider "أو"
-                      //   Row(
-                      //     children: [
-                      //       Expanded(child: Divider(color: cardBorder)),
-                      //       Padding(
-                      //         padding: const EdgeInsets.symmetric(horizontal: 14),
-                      //         child: Text(
-                      //           isAr ? 'أو' : 'OR',
-                      //           style: GoogleFonts.cairo(
-                      //             color: textMuted,
-                      //             fontSize: 12,
-                      //             fontWeight: FontWeight.bold,
-                      //           ),
-                      //         ),
-                      //       ),
-                      //       Expanded(child: Divider(color: cardBorder)),
-                      //     ],
-                      //   ),
-                      //   const SizedBox(height: 18),
-
-                      //   // Social Sign-In Buttons (Google & Apple)
-                      //   Row(
-                      //     children: [
-                      //       Expanded(
-                      //         child: _buildSocialButton(
-                      //           context: context,
-                      //           label: 'Google',
-                      //           icon: Icons.g_mobiledata_rounded,
-                      //           iconColor: const Color(0xFFEA4335),
-                      //           onTap: () {
-                      //             _emailController.text = 'traveler@modeefe.sa';
-                      //             _passwordController.text = 'password123';
-                      //             _handleAuthSubmit(isAr);
-                      //           },
-                      //         ),
-                      //       ),
-                      //       const SizedBox(width: 12),
-                      //       Expanded(
-                      //         child: _buildSocialButton(
-                      //           context: context,
-                      //           label: 'Apple',
-                      //           icon: Icons.apple,
-                      //           iconColor: textPrimary,
-                      //           onTap: () {
-                      //             _emailController.text = 'traveler@modeefe.sa';
-                      //             _passwordController.text = 'password123';
-                      //             _handleAuthSubmit(isAr);
-                      //           },
-                      //         ),
-                      //       ),
-                      //     ],
-                      //   ),
                     ],
                   ),
                 ),
@@ -554,6 +753,140 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
+  Widget _buildAuthModeTabs({
+    required bool isAr,
+    required bool isDark,
+    required Color cardBorder,
+    required Color inputBg,
+    required Color textMuted,
+  }) {
+    return Container(
+      height: 48,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: inputBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: cardBorder),
+      ),
+      child: Row(
+        children: [
+          // 1. Email Tab
+          Expanded(
+            child: GestureDetector(
+              onTap: () => setState(() {
+                _loginTab = 0;
+                _phoneError = null;
+              }),
+              behavior: HitTestBehavior.opaque,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                decoration: BoxDecoration(
+                  color: _loginTab == 0
+                      ? (isDark
+                          ? const Color(0xFF0E383D)
+                          : const Color(0xFFE2F3F4))
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                  border: _loginTab == 0
+                      ? Border.all(
+                          color: const Color(0xFF00A2AE).withValues(alpha: 0.6),
+                          width: 1.2)
+                      : null,
+                ),
+                child: Center(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.mail_outline_rounded,
+                        size: 17,
+                        color: _loginTab == 0
+                            ? (isDark ? Colors.white : const Color(0xFF005A60))
+                            : textMuted,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        isAr ? 'البريد الإلكتروني' : 'Email',
+                        style: GoogleFonts.cairo(
+                          fontSize: 13,
+                          fontWeight: _loginTab == 0
+                              ? FontWeight.bold
+                              : FontWeight.w500,
+                          color: _loginTab == 0
+                              ? (isDark
+                                  ? Colors.white
+                                  : const Color(0xFF005A60))
+                              : textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+
+          // 2. Phone Tab
+          Expanded(
+            child: GestureDetector(
+              onTap: () => setState(() {
+                _loginTab = 1;
+                _phoneError = null;
+              }),
+              behavior: HitTestBehavior.opaque,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                decoration: BoxDecoration(
+                  color: _loginTab == 1
+                      ? (isDark
+                          ? const Color(0xFF0E383D)
+                          : const Color(0xFFE2F3F4))
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                  border: _loginTab == 1
+                      ? Border.all(
+                          color: const Color(0xFF00A2AE).withValues(alpha: 0.6),
+                          width: 1.2)
+                      : null,
+                ),
+                child: Center(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.phone_iphone_rounded,
+                        size: 17,
+                        color: _loginTab == 1
+                            ? (isDark ? Colors.white : const Color(0xFF005A60))
+                            : textMuted,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        isAr ? 'الهاتف' : 'Phone',
+                        style: GoogleFonts.cairo(
+                          fontSize: 13,
+                          fontWeight: _loginTab == 1
+                              ? FontWeight.bold
+                              : FontWeight.w500,
+                          color: _loginTab == 1
+                              ? (isDark
+                                  ? Colors.white
+                                  : const Color(0xFF005A60))
+                              : textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildInputField({
     required BuildContext context,
     required TextEditingController controller,
@@ -566,7 +899,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     TextInputType keyboardType = TextInputType.text,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final inputBg = isDark ? const Color(0xFF120E1A) : const Color(0xFFF7F3FB);
+    final inputBg = isDark ? const Color(0xFF14191F) : const Color(0xFFF7F3FB);
     final borderColor = isDark ? AppColors.darkBorder : AppColors.lightBorder;
     final textPrimary =
         isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
@@ -613,59 +946,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     )
                   : null,
               border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide:
-                    const BorderSide(color: AppColors.primaryMauve, width: 1.5),
-              ),
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             ),
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildSocialButton({
-    required BuildContext context,
-    required String label,
-    required IconData icon,
-    required Color iconColor,
-    required VoidCallback onTap,
-  }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final btnBg = isDark ? const Color(0xFF120E1A) : const Color(0xFFF7F3FB);
-    final borderColor = isDark ? AppColors.darkBorder : AppColors.lightBorder;
-    final textPrimary =
-        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 48,
-        decoration: BoxDecoration(
-          color: btnBg,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: borderColor),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: iconColor, size: 22),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: GoogleFonts.cairo(
-                color: textPrimary,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

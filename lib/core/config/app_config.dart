@@ -1,3 +1,5 @@
+import 'package:modeef/core/network/api_endpoints.dart';
+
 enum Environment { dev, staging, prod }
 
 class AppConfig {
@@ -8,11 +10,12 @@ class AppConfig {
   static String get baseUrl {
     switch (currentEnvironment) {
       case Environment.dev:
-        return 'https://staging.modeef-e.com/api';
+        return ApiEndpoints
+            .baseUrl; // Use the same base URL for dev as staging for now
       case Environment.staging:
-        return 'https://staging.modeef-e.com/api';
+        return ApiEndpoints.baseUrl;
       case Environment.prod:
-        return 'https://staging.modeef-e.com/api';
+        return ApiEndpoints.baseUrl;
     }
   }
 

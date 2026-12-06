@@ -6,6 +6,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/localization/locale_provider.dart';
 import '../../core/payment/moyasar_payment_manager.dart';
 import '../../core/widgets/custom_button.dart';
+import '../../core/widgets/saudi_riyal_symbol.dart';
 import '../auth/auth_provider.dart';
 
 class WalletTransaction {
@@ -146,7 +147,7 @@ class WalletScreen extends ConsumerWidget {
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: isSel ? AppColors.primaryMauve : cardBorder),
                         ),
-                        child: Text(
+                        child: CurrencyText(
                           '${amt.toInt()} ${isAr ? 'ر.س' : 'SAR'}',
                           style: GoogleFonts.cairo(
                             color: isSel ? Colors.white : textMuted,
@@ -279,7 +280,15 @@ class WalletScreen extends ConsumerWidget {
         elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new, color: textPrimary, size: 20),
-          onPressed: () => context.pop(),
+          onPressed: () {
+            if (Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            } else if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/home');
+            }
+          },
         ),
         title: Text(
           isAr ? 'المحفظة الرقمية' : 'Digital Wallet',
@@ -343,8 +352,7 @@ class WalletScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 4),
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Text(
                         walletState.balance.toStringAsFixed(2),
@@ -355,13 +363,9 @@ class WalletScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        isAr ? 'ر.س' : 'SAR',
-                        style: GoogleFonts.cairo(
-                          color: AppColors.accentGold,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      const SaudiRiyalSymbol(
+                        size: 20,
+                        color: AppColors.accentGold,
                       ),
                     ],
                   ),
@@ -372,15 +376,23 @@ class WalletScreen extends ConsumerWidget {
                         child: ElevatedButton.icon(
                           onPressed: () => _showTopUpModal(context, ref, isAr, isDark, cardBg, cardBorder, textPrimary, textMuted),
                           icon: const Icon(Icons.add, size: 18),
-                          label: Text(
-                            isAr ? 'إضافة رصيد' : 'Top Up',
-                            style: GoogleFonts.cairo(fontWeight: FontWeight.bold, fontSize: 13),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              isAr ? 'إضافة رصيد' : 'Top Up',
+                              style: GoogleFonts.cairo(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                height: 1.25,
+                              ),
+                            ),
                           ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.accentGold,
                             foregroundColor: Colors.black,
                             elevation: 0,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 8),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                           ),
                         ),
@@ -509,7 +521,7 @@ class WalletScreen extends ConsumerWidget {
                           ),
                         ],
                       ),
-                      Text(
+                      CurrencyText(
                         '${tx.isCredit ? '+' : '-'}${tx.amount.toStringAsFixed(0)} ${isAr ? 'ر.س' : 'SAR'}',
                         style: GoogleFonts.cairo(
                           color: tx.isCredit ? AppColors.success : AppColors.error,

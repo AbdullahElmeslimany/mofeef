@@ -8,12 +8,13 @@ import 'package:intl/intl.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/localization/locale_provider.dart';
-import '../../core/payment/moyasar_payment_manager.dart';
+import '../../core/widgets/saudi_riyal_symbol.dart';
 import '../auth/auth_provider.dart';
 import '../experiences/experience_details_screen.dart';
 import 'data/booking_draft.dart';
 import 'data/booking_repository.dart';
 import 'data/payment_gateways_provider.dart';
+import '../cart/data/cart_repository.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
   final String experienceId;
@@ -30,10 +31,12 @@ class CheckoutScreen extends ConsumerStatefulWidget {
 }
 
 class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
-  late int _ticketCount;
+  int _adultsCount = 1;
+  int _childrenCount = 0;
   late DateTime _selectedDate;
-  String _selectedPaymentMethod = 'moyasar';
+  String _selectedPaymentMethod = 'edfapay';
   bool _isSubmitting = false;
+  String? _errorMessage;
 
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
@@ -49,7 +52,30 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     super.initState();
     _selectedDate =
         widget.draft?.date ?? DateTime.now().add(const Duration(days: 1));
-    _ticketCount = widget.draft?.totalGuests ?? 2;
+
+    if (widget.draft != null && widget.draft!.personItems.isNotEmpty) {
+      final items = widget.draft!.personItems;
+      final childItem = items.firstWhere(
+        (p) => p.name.contains('طفل') || p.name.toLowerCase().contains('child'),
+        orElse: () => const BookingPersonItem(name: '', price: 0, quantity: 0),
+      );
+      final adultItem = items.firstWhere(
+        (p) =>
+            !p.name.contains('طفل') && !p.name.toLowerCase().contains('child'),
+        orElse: () => items.first,
+      );
+
+      _adultsCount = adultItem.quantity > 0
+          ? adultItem.quantity
+          : (widget.draft!.totalGuests > 0 ? widget.draft!.totalGuests : 1);
+      _childrenCount = childItem.quantity;
+    } else if (widget.draft != null && widget.draft!.totalGuests > 0) {
+      _adultsCount = widget.draft!.totalGuests;
+      _childrenCount = 0;
+    } else {
+      _adultsCount = 1;
+      _childrenCount = 0;
+    }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final auth = ref.read(authProvider);
@@ -65,6 +91,37 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         _phoneController.text = '0555123456';
       }
     });
+  }
+
+  double _getAdultPrice(BookingDraft? draft, [double fallback = 100.0]) {
+    if (draft != null) {
+      if (draft.personItems.isNotEmpty) {
+        final adultItem = draft.personItems.firstWhere(
+          (p) =>
+              !p.name.contains('طفل') &&
+              !p.name.toLowerCase().contains('child'),
+          orElse: () => draft.personItems.first,
+        );
+        if (adultItem.price > 0) return adultItem.price;
+      }
+      if (draft.unitPrice > 0) return draft.unitPrice;
+      if (draft.totalAmount > 0) {
+        final count = draft.totalGuests > 0 ? draft.totalGuests : 1;
+        return (draft.totalAmount / count).roundToDouble();
+      }
+    }
+    return fallback;
+  }
+
+  double _getChildPrice(BookingDraft? draft, double adultPrice) {
+    if (draft != null && draft.personItems.isNotEmpty) {
+      final childItem = draft.personItems.firstWhere(
+        (p) => p.name.contains('طفل') || p.name.toLowerCase().contains('child'),
+        orElse: () => const BookingPersonItem(name: '', price: -1, quantity: 0),
+      );
+      if (childItem.price >= 0) return childItem.price;
+    }
+    return (adultPrice * 0.5).roundToDouble();
   }
 
   @override
@@ -145,78 +202,114 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     );
   }
 
-  void _handleConfirmBooking({
+  void _handleAddToCart({
     required int serviceId,
     required String serviceType,
     required String title,
     required int guests,
+    required List<BookingPersonItem> personItems,
+    required List<BookingExtraItem> extraItems,
     required double finalTotal,
     required bool isAr,
     required bool isDark,
     String? imageUrl,
     String? location,
   }) async {
-    // Validation
-    final name = _nameController.text.trim();
-    final phone = _phoneController.text.trim();
-    if (name.isEmpty || phone.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isAr
-                ? 'يرجى إدخال الاسم ورقم الجوال للمتابعة'
-                : 'Please enter your name and phone number to continue',
-            style: GoogleFonts.cairo(fontWeight: FontWeight.w600),
-          ),
-          backgroundColor: AppColors.warning,
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      );
-      return;
-    }
+    final auth = ref.read(authProvider);
+    final name = _nameController.text.trim().isNotEmpty
+        ? _nameController.text.trim()
+        : (auth.userName?.trim().isNotEmpty == true
+            ? auth.userName!.trim()
+            : 'ضيف');
+    final phone = _phoneController.text.trim().isNotEmpty
+        ? _phoneController.text.trim()
+        : (auth.user?.phone?.trim().isNotEmpty == true
+            ? auth.user!.phone!.trim()
+            : '0555123456');
+    final email = _emailController.text.trim().isNotEmpty
+        ? _emailController.text.trim()
+        : (auth.userEmail?.trim().isNotEmpty == true
+            ? auth.userEmail!.trim()
+            : 'guest@mofeef.com');
 
-    setState(() => _isSubmitting = true);
+    setState(() {
+      _isSubmitting = true;
+      _errorMessage = null;
+    });
     try {
-      // Step 0: Require a real Moyasar payment before confirming the booking if selected.
-      final visibleGateways = ref.read(visiblePaymentGatewaysProvider);
-      final selectedGateway = visibleGateways.firstWhere(
-        (g) => g.id == _selectedPaymentMethod,
-        orElse: () => visibleGateways.first,
-      );
-      String? moyasarPaymentId;
-      if (selectedGateway.isMoyasar && finalTotal > 0) {
-        final payment = await ref
-            .read(moyasarPaymentManagerProvider)
-            .start(context: context, amount: finalTotal, isAr: isAr);
-        if (!mounted) return;
-        if (!payment.isPaid) {
-          if (payment.status == MoyasarPaymentStatus.failed) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  isAr
-                      ? 'لم يكتمل الدفع. لم يتم تأكيد الحجز.'
-                      : 'Payment was not completed. Booking was not confirmed.',
-                  style: GoogleFonts.cairo(),
-                ),
-                backgroundColor: AppColors.error,
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-              ),
-            );
-          }
-          return;
-        }
-        moyasarPaymentId = payment.paymentId;
-      }
-
       final dateStr =
           '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}';
-      final bookingCode =
-          'MDF-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
+
+      final normalizedServiceType = serviceType.toLowerCase().trim();
+      final isMuseumOrEvent = normalizedServiceType.contains('museum') ||
+          normalizedServiceType.contains('event');
+      final isCar = normalizedServiceType.contains('car');
+
+      // Calculate proper end_date for car rentals
+      final daysCount =
+          (personItems.isNotEmpty && personItems.first.quantity > 0)
+              ? personItems.first.quantity
+              : (guests > 0 ? guests : 1);
+      final endDate = widget.draft?.endDate ??
+          (isCar
+              ? _selectedDate
+                  .add(Duration(days: daysCount > 1 ? daysCount - 1 : 0))
+              : _selectedDate);
+      final endDateStr =
+          '${endDate.year}-${endDate.month.toString().padLeft(2, '0')}-${endDate.day.toString().padLeft(2, '0')}';
+
+      // 1. Build ticket_types / person_types mappings matching Postman collection specifications
+      final tiersMap = <String, Map<String, dynamic>>{};
+      if (personItems.isNotEmpty) {
+        for (int i = 0; i < personItems.length; i++) {
+          if (personItems[i].quantity > 0) {
+            tiersMap['$i'] = {'number': personItems[i].quantity};
+          }
+        }
+      } else if (guests > 0) {
+        tiersMap['0'] = {'number': guests};
+      }
+
+      final extraPriceMap = <String, Map<String, dynamic>>{};
+      if (extraItems.isNotEmpty) {
+        for (final item in extraItems) {
+          if (item.index < 900) {
+            extraPriceMap['${item.index}'] = {'enable': 1};
+          }
+        }
+      }
+
+      final extraData = <String, dynamic>{
+        if (isMuseumOrEvent) ...{
+          // Museums and Events strictly require 'ticket_types'
+          'ticket_types': tiersMap,
+        } else if (isCar) ...{
+          'number': guests > 0 ? guests : 1,
+          'end_date': endDateStr,
+        } else ...{
+          // Tours use person_types
+          if (tiersMap.isNotEmpty && personItems.isNotEmpty)
+            'person_types': tiersMap,
+        },
+        if (extraPriceMap.isNotEmpty) 'extra_price': extraPriceMap,
+        'name': name,
+        'email': email,
+        'phone': phone,
+        if (_notesController.text.trim().isNotEmpty)
+          'notes': _notesController.text.trim(),
+      };
+
+      // 2. Call backend endpoint POST /booking/addToCart
+      final response = await ref.read(bookingRepositoryProvider).addToCart(
+            serviceId: serviceId,
+            serviceType: serviceType,
+            startDate: dateStr,
+            guests: isMuseumOrEvent ? null : guests,
+            extraData: extraData,
+          );
+
+      final bookingCode = response['booking_code']?.toString() ??
+          'BK-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
 
       final newBooking = BookingItemModel(
         id: DateTime.now().millisecondsSinceEpoch % 1000000,
@@ -225,42 +318,34 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         serviceType: serviceType,
         startDate: dateStr,
         total: finalTotal,
-        status: 'confirmed',
+        status: 'draft',
         totalGuests: guests,
         image: imageUrl,
         location: location,
       );
 
-      // 1. Immediately persist locally
+      // 3. Save locally as draft booking
       await ref.read(bookingRepositoryProvider).saveBookingLocally(newBooking);
 
-      // 2. Call backend API
+      // 4. Update local CartNotifier and fetch live cart from server
+      ref.read(cartNotifierProvider.notifier).addBookingItem(
+            id: newBooking.id.toString(),
+            title: title,
+            total: finalTotal,
+            serviceType: serviceType,
+            imageUrl: imageUrl,
+          );
       try {
-        await ref.read(bookingRepositoryProvider).addToCart(
-          serviceId: serviceId,
-          serviceType: serviceType,
-          startDate: dateStr,
-          guests: guests,
-          extraData: {
-            'booking_code': bookingCode,
-            'name': _nameController.text.trim(),
-            'email': _emailController.text.trim(),
-            'phone': _phoneController.text.trim(),
-            'notes': _notesController.text.trim(),
-            'payment_gateway': selectedGateway.id,
-            'moyasar_payment_id': moyasarPaymentId,
-          },
-        );
+        await ref.read(cartNotifierProvider.notifier).fetchCart();
       } catch (_) {}
 
-      // 3. Invalidate booking history so the new booking immediately appears
+      // Invalidate history so it's fresh
       ref.invalidate(bookingHistoryProvider(''));
       ref.invalidate(bookingHistoryProvider('upcoming'));
-      ref.invalidate(bookingHistoryProvider('completed'));
-      ref.invalidate(myTicketsProvider);
 
+      // 5. Show clean, modern success dialog
       if (mounted) {
-        _showBookingSuccessDialog(
+        _showAddToCartSuccessDialog(
           context: context,
           booking: newBooking,
           bookingCode: bookingCode,
@@ -272,17 +357,42 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         );
       }
     } catch (e) {
+      final cleanError = e
+          .toString()
+          .replaceAll('Exception: ', '')
+          .replaceAll('ServerFailure: ', '')
+          .trim();
+
       if (mounted) {
+        setState(() {
+          _errorMessage = cleanError;
+        });
+
+        // 1. Show interactive error alert dialog so user NEVER misses it
+        _showErrorDialog(context, cleanError, isAr, isDark);
+
+        // 2. Also show floating snackbar
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              isAr ? 'حدث خطأ أثناء الحجز: $e' : 'Booking error: $e',
-              style: GoogleFonts.cairo(),
+            content: Row(
+              children: [
+                const Icon(Icons.error_outline_rounded,
+                    color: Colors.white, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    cleanError,
+                    style: GoogleFonts.cairo(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
             ),
             backgroundColor: AppColors.error,
             behavior: SnackBarBehavior.floating,
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            duration: const Duration(seconds: 5),
           ),
         );
       }
@@ -291,7 +401,92 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     }
   }
 
-  void _showBookingSuccessDialog({
+  void _showErrorDialog(
+      BuildContext context, String message, bool isAr, bool isDark) {
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        final cardBg = isDark ? AppColors.darkCard : Colors.white;
+        final textPrimary =
+            isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+        final textMuted =
+            isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+
+        return AlertDialog(
+          backgroundColor: cardBg,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          contentPadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: AppColors.error.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.warning_amber_rounded,
+                  color: AppColors.error,
+                  size: 32,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                isAr ? 'تعذر إتمام الحجز' : 'Booking Alert',
+                style: GoogleFonts.cairo(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: textPrimary,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.cairo(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: textMuted,
+                  height: 1.4,
+                ),
+              ),
+            ],
+          ),
+          actionsPadding:
+              const EdgeInsets.only(left: 20, right: 20, bottom: 20),
+          actions: [
+            SizedBox(
+              width: double.infinity,
+              height: 46,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primaryMauve,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  elevation: 0,
+                ),
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: Text(
+                  isAr ? 'حسناً، فهمت' : 'OK, Got it',
+                  style: GoogleFonts.cairo(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showAddToCartSuccessDialog({
     required BuildContext context,
     required BookingItemModel booking,
     required String bookingCode,
@@ -323,222 +518,195 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Glowing Checkmark Header
+              // Glowing Cart Icon Header
               Container(
-                width: 70,
-                height: 70,
+                width: 72,
+                height: 72,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.success.withValues(alpha: 0.15),
+                  color: AppColors.primaryMauve.withValues(alpha: 0.15),
                   border: Border.all(
-                      color: AppColors.success.withValues(alpha: 0.4), width: 2),
+                    color: AppColors.primaryMauve.withValues(alpha: 0.4),
+                    width: 2,
+                  ),
                 ),
                 child: const Icon(
-                  Icons.check_circle_rounded,
-                  color: AppColors.success,
-                  size: 44,
+                  Icons.add_shopping_cart_rounded,
+                  color: AppColors.primaryMauve,
+                  size: 40,
                 ),
               ),
               const SizedBox(height: 14),
               Text(
-                isAr ? 'تم تأكيد الحجز بنجاح! 🎉' : 'Booking Confirmed! 🎉',
-              style: GoogleFonts.cairo(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: textPrimary,
+                isAr ? 'تمت الإضافة إلى السلة! 🛒' : 'Added to Cart! 🛒',
+                style: GoogleFonts.cairo(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: textPrimary,
+                ),
+                textAlign: TextAlign.center,
               ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              isAr
-                  ? 'تم استلام طلبك وتأكيد حجز التذكرة فورياً'
-                  : 'Your reservation has been placed and confirmed instantly',
-              style: GoogleFonts.cairo(fontSize: 13, color: textSub),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 18),
+              const SizedBox(height: 6),
+              Text(
+                isAr
+                    ? 'تم حفظ الخدمة بنجاح في سلتك على السيرفر. يمكنك استكمال الدفع الآن أو الاستمرار في استكشاف المزيد.'
+                    : 'The service was added to your cart. You can complete checkout now or continue exploring.',
+                style: GoogleFonts.cairo(fontSize: 13, color: textSub),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 18),
 
-            // Booking Code Card with Copy Action
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color:
-                    isDark ? const Color(0xFF140F1B) : const Color(0xFFF7F4F9),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: cardBorder),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        isAr ? 'رقم الحجز المرجعي' : 'Booking Reference',
-                        style: GoogleFonts.cairo(fontSize: 11, color: textSub),
-                      ),
-                      Text(
-                        bookingCode,
-                        style: GoogleFonts.cairo(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.accentGold,
-                          letterSpacing: 1.1,
+              // Booking Reference Card
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF140F1B)
+                      : const Color(0xFFF7F4F9),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: cardBorder),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isAr ? 'رقم الحجز المرجعي' : 'Booking Reference',
+                          style:
+                              GoogleFonts.cairo(fontSize: 11, color: textSub),
                         ),
-                      ),
-                    ],
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.copy_rounded,
-                        size: 20, color: AppColors.primaryMauve),
-                    tooltip: isAr ? 'نسخ رقم الحجز' : 'Copy code',
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: bookingCode));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            isAr ? 'تم نسخ رقم الحجز' : 'Booking code copied',
-                            style: GoogleFonts.cairo(),
+                        Text(
+                          bookingCode,
+                          style: GoogleFonts.cairo(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.accentGold,
+                            letterSpacing: 1.1,
                           ),
-                          duration: const Duration(seconds: 2),
-                          behavior: SnackBarBehavior.floating,
                         ),
-                      );
-                    },
-                  ),
-                ],
+                      ],
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.copy_rounded,
+                          size: 20, color: AppColors.primaryMauve),
+                      tooltip: isAr ? 'نسخ رقم الحجز' : 'Copy code',
+                      onPressed: () {
+                        Clipboard.setData(ClipboardData(text: bookingCode));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              isAr ? 'تم نسخ رقم الحجز' : 'Booking code copied',
+                              style: GoogleFonts.cairo(),
+                            ),
+                            duration: const Duration(seconds: 2),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 14),
+              const SizedBox(height: 14),
 
-            // Item Details Breakdown
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color:
-                    isDark ? const Color(0xFF140F1B) : const Color(0xFFF7F4F9),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: cardBorder),
+              // Item Details Breakdown
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF140F1B)
+                      : const Color(0xFFF7F4F9),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: cardBorder),
+                ),
+                child: Column(
+                  children: [
+                    _buildReceiptRow(
+                      label: isAr ? 'الخدمة:' : 'Service:',
+                      value: booking.serviceTitle,
+                      isDark: isDark,
+                      isBold: true,
+                    ),
+                    const SizedBox(height: 8),
+                    _buildReceiptRow(
+                      label: isAr ? 'الموعد:' : 'Date:',
+                      value: dateStr,
+                      isDark: isDark,
+                    ),
+                    const SizedBox(height: 8),
+                    _buildReceiptRow(
+                      label: isAr ? 'الضيوف / التذاكر:' : 'Guests:',
+                      value: '$guests ${isAr ? 'تذاكر' : 'tickets'}',
+                      isDark: isDark,
+                    ),
+                    const SizedBox(height: 8),
+                    Divider(color: cardBorder, height: 1),
+                    const SizedBox(height: 8),
+                    _buildReceiptRow(
+                      label: isAr ? 'الإجمالي:' : 'Total:',
+                      value: '${finalTotal.toStringAsFixed(2)} ﷼',
+                      isDark: isDark,
+                      isGold: true,
+                      isBold: true,
+                    ),
+                  ],
+                ),
               ),
-              child: Column(
-                children: [
-                  _buildReceiptRow(
-                    label: isAr ? 'الخدمة:' : 'Service:',
-                    value: booking.serviceTitle,
-                    isDark: isDark,
-                    isBold: true,
-                  ),
-                  const SizedBox(height: 8),
-                  _buildReceiptRow(
-                    label: isAr ? 'الموعد:' : 'Date:',
-                    value: dateStr,
-                    isDark: isDark,
-                  ),
-                  const SizedBox(height: 8),
-                  _buildReceiptRow(
-                    label: isAr ? 'التذاكر / الضيوف:' : 'Guests:',
-                    value: '$guests ${isAr ? 'تذاكر' : 'tickets'}',
-                    isDark: isDark,
-                  ),
-                  const SizedBox(height: 8),
-                  Divider(color: cardBorder, height: 1),
-                  const SizedBox(height: 8),
-                  _buildReceiptRow(
-                    label: isAr ? 'المبلغ المسدد:' : 'Amount Paid:',
-                    value: '${finalTotal.toStringAsFixed(0)} ﷼',
-                    isDark: isDark,
-                    isGold: true,
-                    isBold: true,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
+              const SizedBox(height: 20),
 
-            // QR Code Scan Container
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: cardBorder),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Column(
-                children: [
-                  const Icon(Icons.qr_code_2_rounded,
-                      size: 68, color: Color(0xFF161220)),
-                  Text(
-                    isAr
-                        ? 'امسح التذكرة عند الدخول'
-                        : 'Scan ticket upon arrival',
-                    style: GoogleFonts.cairo(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF736980),
+              // Primary Action: View Cart & Checkout
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryMauve,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
                     ),
                   ),
-                ],
+                  icon: const Icon(Icons.shopping_cart_checkout_rounded,
+                      size: 20),
+                  label: Text(
+                    isAr ? 'عرض السلة وإتمام الدفع' : 'View Cart & Checkout',
+                    style: GoogleFonts.cairo(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14.5,
+                    ),
+                  ),
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    context.push('/cart');
+                  },
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
+              const SizedBox(height: 8),
 
-            // Primary Navigation: My Bookings
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryMauve,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                icon: const Icon(Icons.confirmation_number_outlined, size: 20),
-                label: Text(
-                  isAr ? 'عرض التذكرة في حجوزاتي' : 'View in My Bookings',
-                  style: GoogleFonts.cairo(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14.5,
-                  ),
-                ),
+              // Secondary Action: Continue Browsing
+              TextButton(
                 onPressed: () {
                   Navigator.pop(ctx);
-                  context.go('/reservations');
+                  context.pop();
                 },
-              ),
-            ),
-            const SizedBox(height: 6),
-
-            // Secondary Navigation: Return Home
-            TextButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                context.go('/');
-              },
-              child: Text(
-                isAr ? 'العودة للرئيسية' : 'Back to Home',
-                style: GoogleFonts.cairo(
-                  color: textSub,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
+                child: Text(
+                  isAr ? 'متابعة استكشاف الخدمات' : 'Continue Browsing',
+                  style: GoogleFonts.cairo(
+                    color: textSub,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
   }
 
   Widget _buildReceiptRow({
@@ -556,7 +724,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
+        CurrencyText(
           label,
           style: GoogleFonts.cairo(
             fontSize: 12,
@@ -566,7 +734,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(
+          child: CurrencyText(
             value,
             textAlign: TextAlign.end,
             overflow: TextOverflow.ellipsis,
@@ -583,6 +751,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isAuthenticated = ref.watch(authProvider).isAuthenticated;
     final currentLocale = ref.watch(localeProvider);
     final isAr = currentLocale.languageCode == 'ar';
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -605,7 +774,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     // If draft is passed from any service sheet (car, tour, museum, event), use it directly!
     if (widget.draft != null) {
       final draft = widget.draft!;
-      final subtotal = draft.subtotal;
+      final adultPrice = _getAdultPrice(draft);
+      final childPrice = _getChildPrice(draft, adultPrice);
+      final extraTotal = draft.extraItems.fold(0.0, (sum, e) => sum + e.price);
+      final subtotal = (_adultsCount * adultPrice) +
+          (_childrenCount * childPrice) +
+          extraTotal;
       final finalTotal =
           (subtotal - _discountAmount).clamp(0.0, double.infinity);
 
@@ -625,12 +799,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         serviceId: draft.serviceId,
         imageUrl: draft.imageUrl,
         location: draft.location,
-        guestsCount: draft.totalGuests,
-        personItems: draft.personItems,
+        adultPrice: adultPrice,
+        childPrice: childPrice,
         extraItems: draft.extraItems,
         subtotal: subtotal,
         finalTotal: finalTotal,
-        canChangeGuests: false,
         visibleGateways: visibleGateways,
         gatewaysAsync: gatewaysAsync,
       );
@@ -641,8 +814,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
     return tourAsync.when(
       data: (tour) {
-        final unitPrice = tour.salePrice ?? tour.price;
-        final subtotal = unitPrice * _ticketCount;
+        final adultPrice = tour.salePrice ?? tour.price;
+        final childPrice = (adultPrice * 0.5).roundToDouble();
+        final subtotal =
+            (_adultsCount * adultPrice) + (_childrenCount * childPrice);
         final finalTotal =
             (subtotal - _discountAmount).clamp(0.0, double.infinity);
 
@@ -662,12 +837,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           serviceId: int.tryParse(widget.experienceId) ?? 1,
           imageUrl: tour.imageUrl,
           location: tour.locationName ?? tour.address,
-          guestsCount: _ticketCount,
-          personItems: const [],
+          adultPrice: adultPrice,
+          childPrice: childPrice,
           extraItems: const [],
           subtotal: subtotal,
           finalTotal: finalTotal,
-          canChangeGuests: true,
           visibleGateways: visibleGateways,
           gatewaysAsync: gatewaysAsync,
         );
@@ -751,7 +925,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       scrolledUnderElevation: 0,
       centerTitle: true,
       title: Text(
-        isAr ? 'إتمام الحجز والدفع' : 'Checkout & Payment',
+        isAr ? 'حجز الخدمة' : 'Book Service',
         style: GoogleFonts.cairo(
           fontWeight: FontWeight.bold,
           fontSize: 16,
@@ -761,7 +935,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       leading: Padding(
         padding: const EdgeInsets.all(8.0),
         child: GestureDetector(
-          onTap: () => context.pop(),
+          onTap: () {
+            if (Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            } else if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/home');
+            }
+          },
           child: Container(
             decoration: BoxDecoration(
               color: cardBg,
@@ -825,12 +1007,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     required int serviceId,
     required String? imageUrl,
     required String? location,
-    required int guestsCount,
-    required List<BookingPersonItem> personItems,
+    required double adultPrice,
+    required double childPrice,
     required List<BookingExtraItem> extraItems,
     required double subtotal,
     required double finalTotal,
-    required bool canChangeGuests,
     required List<PaymentGatewayItem> visibleGateways,
     required AsyncValue<List<PaymentGatewayItem>> gatewaysAsync,
   }) {
@@ -874,7 +1055,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             ),
             const SizedBox(height: 16),
 
-            // 3. Tickets / Guests Breakdown Card
+            // 3. Tickets / Guests Breakdown Card (البالغين والأطفال)
             _buildTicketsBreakdownCard(
               isAr: isAr,
               isDark: isDark,
@@ -882,39 +1063,25 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               cardBorder: cardBorder,
               textPrimary: textPrimary,
               textSub: textSub,
-              guestsCount: guestsCount,
-              personItems: personItems,
+              adultPrice: adultPrice,
+              childPrice: childPrice,
               extraItems: extraItems,
-              subtotal: subtotal,
-              canChangeGuests: canChangeGuests,
             ),
             const SizedBox(height: 16),
 
-            // 4. Lead Traveler Information Form
-            _buildTravelerInfoCard(
-              isAr: isAr,
-              isDark: isDark,
-              cardBg: cardBg,
-              cardBorder: cardBorder,
-              surfaceBg: surfaceBg,
-              textPrimary: textPrimary,
-              textSub: textSub,
-            ),
-            const SizedBox(height: 16),
+            // // 4. Coupon Section
+            // _buildCouponCard(
+            //   isAr: isAr,
+            //   isDark: isDark,
+            //   cardBg: cardBg,
+            //   cardBorder: cardBorder,
+            //   surfaceBg: surfaceBg,
+            //   textPrimary: textPrimary,
+            //   textSub: textSub,
+            // ),
+            // const SizedBox(height: 16),
 
-            // 5. Coupon Section
-            _buildCouponCard(
-              isAr: isAr,
-              isDark: isDark,
-              cardBg: cardBg,
-              cardBorder: cardBorder,
-              surfaceBg: surfaceBg,
-              textPrimary: textPrimary,
-              textSub: textSub,
-            ),
-            const SizedBox(height: 16),
-
-            // 6. Payment Gateways Section
+            // 5. Payment Gateways Section
             _buildPaymentGatewaysSection(
               isAr: isAr,
               isDark: isDark,
@@ -927,7 +1094,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             ),
             const SizedBox(height: 16),
 
-            // 7. Total Receipt Breakdown Card
+            // 6. Total Receipt Breakdown Card
             _buildReceiptSummaryCard(
               isAr: isAr,
               isDark: isDark,
@@ -935,12 +1102,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               cardBorder: cardBorder,
               textPrimary: textPrimary,
               textSub: textSub,
+              adultPrice: adultPrice,
+              childPrice: childPrice,
+              extraItems: extraItems,
               subtotal: subtotal,
               finalTotal: finalTotal,
             ),
             const SizedBox(height: 16),
 
-            // 8. Trust Badges
+            // 7. Trust Badges
             _buildTrustBadges(isAr, isDark, cardBg, cardBorder, textSub),
             const SizedBox(height: 24),
           ],
@@ -958,7 +1128,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         serviceId: serviceId,
         serviceType: serviceType,
         title: title,
-        guests: guestsCount,
+        adultPrice: adultPrice,
+        childPrice: childPrice,
+        extraItems: extraItems,
         imageUrl: imageUrl,
         location: location,
       ),
@@ -1046,7 +1218,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           ),
           const SizedBox(width: 8),
           Text(
-            isAr ? 'الدفع والتأكيد' : 'Pay & Confirm',
+            isAr ? 'الإضافة للسلة' : 'Add to Cart',
             style: GoogleFonts.cairo(
               fontSize: 12,
               fontWeight: FontWeight.bold,
@@ -1219,8 +1391,18 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     required Color textPrimary,
     required Color textSub,
   }) {
-    final formattedDate = DateFormat('EEEE, d MMMM yyyy', isAr ? 'ar' : 'en')
-        .format(_selectedDate);
+    final isCar = widget.draft?.serviceType == 'car';
+    final hasEndDate = widget.draft?.endDate != null;
+    final endDate = widget.draft?.endDate;
+
+    final formattedDate = hasEndDate
+        ? '${DateFormat('dd/MM/yyyy').format(_selectedDate)} ➔ ${DateFormat('dd/MM/yyyy').format(endDate!)}'
+        : DateFormat('EEEE, d MMMM yyyy', isAr ? 'ar' : 'en')
+            .format(_selectedDate);
+
+    final titleLabel = isCar
+        ? (isAr ? 'فترة استئجار السيارة' : 'Car Rental Period')
+        : (isAr ? 'موعد الزيارة المحدد' : 'Selected Visit Date');
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1241,7 +1423,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       color: AppColors.accentGold, size: 20),
                   const SizedBox(width: 8),
                   Text(
-                    isAr ? 'موعد الزيارة المحدد' : 'Selected Visit Date',
+                    titleLabel,
                     style: GoogleFonts.cairo(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
@@ -1327,7 +1509,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     );
   }
 
-  // --- 3. Tickets Breakdown Card ---
+  // --- 3. Tickets Breakdown Card (البالغين والأطفال أو السيارات) ---
   Widget _buildTicketsBreakdownCard({
     required bool isAr,
     required bool isDark,
@@ -1335,12 +1517,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     required Color cardBorder,
     required Color textPrimary,
     required Color textSub,
-    required int guestsCount,
-    required List<BookingPersonItem> personItems,
+    required double adultPrice,
+    required double childPrice,
     required List<BookingExtraItem> extraItems,
-    required double subtotal,
-    required bool canChangeGuests,
   }) {
+    final isCar = widget.draft?.serviceType == 'car';
+    final totalTickets = _adultsCount + _childrenCount;
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1352,143 +1535,115 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Icon(Icons.people_outline_rounded,
-                  color: AppColors.accentGold, size: 20),
-              const SizedBox(width: 8),
-              Text(
-                isAr ? 'تفاصيل التذاكر والضيوف' : 'Guests & Tickets Details',
-                style: GoogleFonts.cairo(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: textPrimary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-
-          // If person items passed in draft
-          if (personItems.isNotEmpty) ...[
-            ...personItems.where((p) => p.quantity > 0).map(
-                  (p) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '${p.quantity} × ${p.name}',
-                          style: GoogleFonts.cairo(
-                              fontSize: 13, color: textPrimary),
-                        ),
-                        Text(
-                          '${p.total.toStringAsFixed(0)} ${isAr ? '﷼' : 'SAR'}',
-                          style: GoogleFonts.cairo(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: textPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-          ] else if (canChangeGuests) ...[
-            // Counter widget when no fixed draft
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color:
-                    isDark ? const Color(0xFF140F1B) : const Color(0xFFF7F4F9),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: cardBorder),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Row(
                 children: [
+                  Icon(
+                    isCar
+                        ? Icons.directions_car_filled_rounded
+                        : Icons.people_alt_rounded,
+                    color: AppColors.accentGold,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
                   Text(
-                    isAr ? 'تذاكر الدخول (بالغين)' : 'General Tickets (Adults)',
+                    isCar
+                        ? (isAr ? 'تفاصيل سيارة الإيجار' : 'Car Rental Details')
+                        : (isAr
+                            ? 'عدد الضيوف والتذاكر'
+                            : 'Guests & Tickets Count'),
                     style: GoogleFonts.cairo(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: textPrimary,
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      IconButton(
-                        style: IconButton.styleFrom(
-                          backgroundColor: cardBg,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            side: BorderSide(color: cardBorder),
-                          ),
-                        ),
-                        icon: const Icon(Icons.remove,
-                            size: 16, color: AppColors.primaryMauve),
-                        onPressed: _ticketCount > 1
-                            ? () => setState(() => _ticketCount--)
-                            : null,
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Text(
-                          '$_ticketCount',
-                          style: GoogleFonts.cairo(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.accentGold,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        style: IconButton.styleFrom(
-                          backgroundColor: cardBg,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            side: BorderSide(color: cardBorder),
-                          ),
-                        ),
-                        icon: const Icon(Icons.add,
-                            size: 16, color: AppColors.primaryMauve),
-                        onPressed: () => setState(() => _ticketCount++),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ] else ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    '$guestsCount × ${isAr ? 'تذكرة دخول عامة' : 'General Ticket'}',
-                    style: GoogleFonts.cairo(fontSize: 13, color: textPrimary),
-                  ),
-                  Text(
-                    '${subtotal.toStringAsFixed(0)} ${isAr ? '﷼' : 'SAR'}',
-                    style: GoogleFonts.cairo(
-                      fontSize: 13,
+                      fontSize: 14,
                       fontWeight: FontWeight.bold,
                       color: textPrimary,
                     ),
                   ),
                 ],
               ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryMauve.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  isCar
+                      ? '$_adultsCount ${isAr ? 'سيارة' : 'Cars'}'
+                      : '$totalTickets ${isAr ? 'تذاكر' : 'Tickets'}',
+                  style: GoogleFonts.cairo(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primaryMauve,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // 1. Adults / Cars Counter Row
+          _buildGuestCounterTile(
+            title: isCar
+                ? (isAr ? 'عدد السيارات' : 'Cars Count')
+                : (isAr ? 'البالغين' : 'Adults'),
+            subtitle: isCar
+                ? (isAr ? 'حسب المواصفات المختارة' : 'Selected specifications')
+                : (isAr ? 'من 17 سنة فما فوق' : 'Age 17 and above'),
+            price: adultPrice,
+            count: _adultsCount,
+            minCount: 1,
+            isAr: isAr,
+            isDark: isDark,
+            cardBg: cardBg,
+            cardBorder: cardBorder,
+            textPrimary: textPrimary,
+            textSub: textSub,
+            onDecrement:
+                _adultsCount > 1 ? () => setState(() => _adultsCount--) : null,
+            onIncrement: () => setState(() => _adultsCount++),
+          ),
+
+          // 2. Children Counter Row (Tours/Events only, hidden for cars)
+          if (!isCar) ...[
+            const SizedBox(height: 10),
+            _buildGuestCounterTile(
+              title: isAr ? 'الأطفال' : 'Children',
+              subtitle: isAr ? 'أقل من 17 سنة' : 'Under 17 years',
+              price: childPrice,
+              count: _childrenCount,
+              minCount: 0,
+              isAr: isAr,
+              isDark: isDark,
+              cardBg: cardBg,
+              cardBorder: cardBorder,
+              textPrimary: textPrimary,
+              textSub: textSub,
+              onDecrement: _childrenCount > 0
+                  ? () => setState(() => _childrenCount--)
+                  : null,
+              onIncrement: () => setState(() => _childrenCount++),
             ),
           ],
 
           // Extra items add-ons if any
           if (extraItems.isNotEmpty) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 14),
             Divider(color: cardBorder, height: 1),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
+            Text(
+              isAr ? 'الخدمات الإضافية المختارة:' : 'Selected Extras:',
+              style: GoogleFonts.cairo(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: textSub,
+              ),
+            ),
+            const SizedBox(height: 6),
             ...extraItems.map(
               (e) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
+                padding: const EdgeInsets.symmetric(vertical: 3),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -1496,8 +1651,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       '+ ${e.name}',
                       style: GoogleFonts.cairo(fontSize: 13, color: textSub),
                     ),
-                    Text(
-                      '+${e.price.toStringAsFixed(0)} ${isAr ? '﷼' : 'SAR'}',
+                    CurrencyText(
+                      '+${e.price.toStringAsFixed(2)} ${isAr ? '﷼' : 'SAR'}',
                       style: GoogleFonts.cairo(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
@@ -1514,151 +1669,133 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     );
   }
 
-  // --- 4. Traveler Info Form Card ---
-  Widget _buildTravelerInfoCard({
+  Widget _buildGuestCounterTile({
+    required String title,
+    required String subtitle,
+    required double price,
+    required int count,
+    required int minCount,
     required bool isAr,
     required bool isDark,
     required Color cardBg,
     required Color cardBorder,
-    required Color surfaceBg,
     required Color textPrimary,
     required Color textSub,
+    required VoidCallback? onDecrement,
+    required VoidCallback onIncrement,
   }) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(20),
+        color: isDark ? const Color(0xFF140F1B) : const Color(0xFFF7F4F9),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: cardBorder),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.cairo(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: textPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.accentGold.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: CurrencyText(
+                        price > 0
+                            ? '${price.toStringAsFixed(2)} ${isAr ? '﷼' : 'SAR'}'
+                            : (isAr ? 'مجاناً' : 'Free'),
+                        style: GoogleFonts.cairo(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.accentGold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.cairo(
+                    fontSize: 11,
+                    color: textSub,
+                  ),
+                ),
+              ],
+            ),
+          ),
           Row(
             children: [
-              const Icon(Icons.badge_outlined,
-                  color: AppColors.accentGold, size: 20),
-              const SizedBox(width: 8),
-              Text(
-                isAr ? 'بيانات المسافر الرئيسي' : 'Lead Traveler Information',
-                style: GoogleFonts.cairo(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: textPrimary,
+              IconButton(
+                style: IconButton.styleFrom(
+                  backgroundColor: cardBg,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: BorderSide(color: cardBorder),
+                  ),
+                  padding: const EdgeInsets.all(6),
+                  minimumSize: const Size(34, 34),
                 ),
+                icon: Icon(
+                  Icons.remove,
+                  size: 16,
+                  color: onDecrement != null
+                      ? AppColors.primaryMauve
+                      : textSub.withValues(alpha: 0.3),
+                ),
+                onPressed: onDecrement,
+              ),
+              Container(
+                constraints: const BoxConstraints(minWidth: 32),
+                alignment: Alignment.center,
+                child: Text(
+                  '$count',
+                  style: GoogleFonts.cairo(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.accentGold,
+                  ),
+                ),
+              ),
+              IconButton(
+                style: IconButton.styleFrom(
+                  backgroundColor: cardBg,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: BorderSide(color: cardBorder),
+                  ),
+                  padding: const EdgeInsets.all(6),
+                  minimumSize: const Size(34, 34),
+                ),
+                icon: const Icon(Icons.add,
+                    size: 16, color: AppColors.primaryMauve),
+                onPressed: onIncrement,
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            isAr
-                ? 'ستُرسل التذكرة وتفاصيل الحجز إلى هذه البيانات'
-                : 'Your ticket and confirmation details will be sent here',
-            style: GoogleFonts.cairo(fontSize: 11, color: textSub),
-          ),
-          const SizedBox(height: 14),
-
-          // Name Field
-          _buildInputField(
-            controller: _nameController,
-            icon: Icons.person_outline_rounded,
-            label: isAr ? 'الاسم الكامل' : 'Full Name',
-            hint: isAr ? 'أدخل اسمك كما في الهوية' : 'Enter your full name',
-            isDark: isDark,
-            surfaceBg: surfaceBg,
-            cardBorder: cardBorder,
-            textPrimary: textPrimary,
-            textSub: textSub,
-          ),
-          const SizedBox(height: 12),
-
-          // Email Field
-          _buildInputField(
-            controller: _emailController,
-            icon: Icons.alternate_email_rounded,
-            label: isAr ? 'البريد الإلكتروني' : 'Email Address',
-            hint: 'name@example.com',
-            keyboardType: TextInputType.emailAddress,
-            isDark: isDark,
-            surfaceBg: surfaceBg,
-            cardBorder: cardBorder,
-            textPrimary: textPrimary,
-            textSub: textSub,
-          ),
-          const SizedBox(height: 12),
-
-          // Phone Field
-          _buildInputField(
-            controller: _phoneController,
-            icon: Icons.phone_outlined,
-            label: isAr ? 'رقم الجوال' : 'Phone Number',
-            hint: '05xxxxxxxx',
-            keyboardType: TextInputType.phone,
-            isDark: isDark,
-            surfaceBg: surfaceBg,
-            cardBorder: cardBorder,
-            textPrimary: textPrimary,
-            textSub: textSub,
-          ),
-          const SizedBox(height: 12),
-
-          // Notes / Special Requests Field (Optional)
-          _buildInputField(
-            controller: _notesController,
-            icon: Icons.edit_note_rounded,
-            label: isAr
-                ? 'ملاحظات أو طلبات خاصة (اختياري)'
-                : 'Special Requests (Optional)',
-            hint: isAr
-                ? 'أي ملاحظات تود إبلاغ المنظم بها...'
-                : 'Any special notes for the host...',
-            isDark: isDark,
-            surfaceBg: surfaceBg,
-            cardBorder: cardBorder,
-            textPrimary: textPrimary,
-            textSub: textSub,
-          ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildInputField({
-    required TextEditingController controller,
-    required IconData icon,
-    required String label,
-    required String hint,
-    required bool isDark,
-    required Color surfaceBg,
-    required Color cardBorder,
-    required Color textPrimary,
-    required Color textSub,
-    TextInputType keyboardType = TextInputType.text,
-  }) {
-    return TextField(
-      controller: controller,
-      keyboardType: keyboardType,
-      style: GoogleFonts.cairo(fontSize: 13, color: textPrimary),
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        labelStyle: GoogleFonts.cairo(fontSize: 12, color: textSub),
-        hintStyle: GoogleFonts.cairo(
-            fontSize: 12, color: textSub.withValues(alpha: 0.6)),
-        prefixIcon: Icon(icon, color: AppColors.primaryMauve, size: 20),
-        filled: true,
-        fillColor: surfaceBg,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: cardBorder),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide:
-              const BorderSide(color: AppColors.primaryMauve, width: 1.5),
-        ),
       ),
     );
   }
@@ -1731,7 +1868,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                             color: AppColors.success,
                           ),
                         ),
-                        Text(
+                        CurrencyText(
                           isAr
                               ? 'خصم ٥٠ ﷼ من المجموع النهائي'
                               : '50 SAR discount deducted from total',
@@ -1918,7 +2055,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final effectiveSelection =
         visibleGateways.any((g) => g.id == _selectedPaymentMethod)
             ? _selectedPaymentMethod
-            : visibleGateways.first.id;
+            : (visibleGateways.isNotEmpty
+                ? visibleGateways.first.id
+                : _selectedPaymentMethod);
     final isSelected = effectiveSelection == gateway.id;
 
     IconData iconData = Icons.credit_card_rounded;
@@ -2007,8 +2146,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               ],
             ),
 
-            // Supported Card Logos Chips for Moyasar
-            if (gateway.isMoyasar) ...[
+            // Supported Card Logos Chips for EdfaPay or Moyasar
+            if (gateway.isEdfaPay || gateway.isMoyasar) ...[
               const SizedBox(height: 10),
               Padding(
                 padding: const EdgeInsetsDirectional.only(start: 32),
@@ -2019,8 +2158,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     _buildPaymentBadge('مدى Mada', const Color(0xFF007E33)),
                     _buildPaymentBadge(
                         'Apple Pay', isDark ? Colors.white : Colors.black),
-                    _buildPaymentBadge('Visa / MC', const Color(0xFF1A1F71)),
-                    _buildPaymentBadge('STC Pay', const Color(0xFF4F008C)),
+                    _buildPaymentBadge('Visa', const Color(0xFF1A1F71)),
+                    _buildPaymentBadge('Mastercard', const Color(0xFFEB001B)),
                   ],
                 ),
               ),
@@ -2050,7 +2189,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     );
   }
 
-  // --- 7. Total Receipt Breakdown Card ---
+  // --- 6. Total Receipt Breakdown Card ---
   Widget _buildReceiptSummaryCard({
     required bool isAr,
     required bool isDark,
@@ -2058,6 +2197,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     required Color cardBorder,
     required Color textPrimary,
     required Color textSub,
+    required double adultPrice,
+    required double childPrice,
+    required List<BookingExtraItem> extraItems,
     required double subtotal,
     required double finalTotal,
   }) {
@@ -2087,9 +2229,51 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             ],
           ),
           const SizedBox(height: 14),
+
+          // Adults or Car rental breakdown
+          _buildReceiptRow(
+            label: (widget.draft?.serviceType == 'car')
+                ? '${isAr ? 'إيجار السيارة' : 'Car Rental'} ($_adultsCount × ${adultPrice.toStringAsFixed(2)} ${isAr ? '﷼' : 'SAR'}):'
+                : '${isAr ? 'البالغين' : 'Adults'} ($_adultsCount × ${adultPrice.toStringAsFixed(2)} ${isAr ? '﷼' : 'SAR'}):',
+            value:
+                '${(_adultsCount * adultPrice).toStringAsFixed(2)} ${isAr ? '﷼' : 'SAR'}',
+            isDark: isDark,
+          ),
+
+          // Children breakdown (hidden for cars)
+          if (widget.draft?.serviceType != 'car' && _childrenCount > 0) ...[
+            const SizedBox(height: 8),
+            _buildReceiptRow(
+              label:
+                  '${isAr ? 'الأطفال' : 'Children'} ($_childrenCount × ${childPrice.toStringAsFixed(2)} ${isAr ? '﷼' : 'SAR'}):',
+              value:
+                  '${(_childrenCount * childPrice).toStringAsFixed(2)} ${isAr ? '﷼' : 'SAR'}',
+              isDark: isDark,
+            ),
+          ],
+
+          // Extras
+          if (extraItems.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            ...extraItems.map(
+              (e) => Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: _buildReceiptRow(
+                  label: '+ ${e.name}:',
+                  value: '+${e.price.toStringAsFixed(2)} ${isAr ? '﷼' : 'SAR'}',
+                  isDark: isDark,
+                ),
+              ),
+            ),
+          ],
+
+          const SizedBox(height: 8),
+          Divider(color: cardBorder, height: 1),
+          const SizedBox(height: 8),
+
           _buildReceiptRow(
             label: isAr ? 'المجموع الفرعي:' : 'Subtotal:',
-            value: '${subtotal.toStringAsFixed(0)} ${isAr ? '﷼' : 'SAR'}',
+            value: '${subtotal.toStringAsFixed(2)} ${isAr ? '﷼' : 'SAR'}',
             isDark: isDark,
           ),
           if (_discountAmount > 0) ...[
@@ -2102,8 +2286,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   style:
                       GoogleFonts.cairo(fontSize: 12, color: AppColors.success),
                 ),
-                Text(
-                  '-${_discountAmount.toStringAsFixed(0)} ${isAr ? '﷼' : 'SAR'}',
+                CurrencyText(
+                  '-${_discountAmount.toStringAsFixed(2)} ${isAr ? '﷼' : 'SAR'}',
                   style: GoogleFonts.cairo(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
@@ -2145,25 +2329,20 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ],
               ),
               Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Text(
-                    finalTotal.toStringAsFixed(0),
+                    finalTotal.toStringAsFixed(2),
                     style: GoogleFonts.cairo(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
                       color: AppColors.accentGold,
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  Text(
-                    isAr ? '﷼' : 'SAR',
-                    style: GoogleFonts.cairo(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.accentGold,
-                    ),
+                  const SizedBox(width: 6),
+                  const SaudiRiyalSymbol(
+                    size: 18,
+                    color: AppColors.accentGold,
                   ),
                 ],
               ),
@@ -2246,10 +2425,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     required int serviceId,
     required String serviceType,
     required String title,
-    required int guests,
+    required double adultPrice,
+    required double childPrice,
+    required List<BookingExtraItem> extraItems,
     String? imageUrl,
     String? location,
   }) {
+    final isAuthenticated = ref.watch(authProvider).isAuthenticated;
     return Container(
       padding: EdgeInsets.fromLTRB(
         16,
@@ -2268,100 +2450,192 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           ),
         ],
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // Total Amount Info
-          Expanded(
-            flex: 2,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isAr ? 'الإجمالي المطلوب' : 'Total Due',
-                  style: GoogleFonts.cairo(fontSize: 11, color: textSub),
+          if (_errorMessage != null) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.error.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: AppColors.error.withValues(alpha: 0.4),
+                  width: 1,
                 ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(
-                      finalTotal.toStringAsFixed(0),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.error_outline_rounded,
+                      color: AppColors.error, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _errorMessage!,
                       style: GoogleFonts.cairo(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.accentGold,
+                        color: AppColors.error,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(width: 4),
+                  ),
+                  GestureDetector(
+                    onTap: () => setState(() => _errorMessage = null),
+                    child: const Icon(Icons.close_rounded,
+                        color: AppColors.error, size: 16),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          Row(
+            children: [
+              // Total Amount Info
+              Expanded(
+                flex: 2,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      isAr ? '﷼' : 'SAR',
-                      style: GoogleFonts.cairo(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.accentGold,
-                      ),
+                      isAr ? 'الإجمالي المطلوب' : 'Total Due',
+                      style: GoogleFonts.cairo(fontSize: 11, color: textSub),
+                    ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Text(
+                          finalTotal.toStringAsFixed(2),
+                          style: GoogleFonts.cairo(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.accentGold,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        const SaudiRiyalSymbol(
+                          size: 16,
+                          color: AppColors.accentGold,
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
+              ),
+              const SizedBox(width: 12),
 
-          // Confirm & Pay Primary Button
-          Expanded(
-            flex: 3,
-            child: SizedBox(
-              height: 52,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryMauve,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                onPressed: _isSubmitting
-                    ? null
-                    : () => _handleConfirmBooking(
-                          serviceId: serviceId,
-                          serviceType: serviceType,
-                          title: title,
-                          guests: guests,
-                          finalTotal: finalTotal,
-                          isAr: isAr,
-                          isDark: isDark,
-                          imageUrl: imageUrl,
-                          location: location,
-                        ),
-                child: _isSubmitting
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          valueColor:
-                              AlwaysStoppedAnimation<Color>(Colors.white),
-                        ),
-                      )
-                    : Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.lock_outline_rounded, size: 18),
-                          const SizedBox(width: 6),
-                          Text(
-                            isAr ? 'تأكيد الحجز والدفع' : 'Confirm & Pay',
-                            style: GoogleFonts.cairo(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
+              // Add to Cart Primary Button
+              Expanded(
+                flex: 3,
+                child: SizedBox(
+                  height: 52,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primaryMauve,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    onPressed: _isSubmitting
+                        ? null
+                        : () {
+                            if (!isAuthenticated) {
+                              context.push('/login');
+                              return;
+                            }
+                            final isCar =
+                                serviceType.toLowerCase().contains('car') ||
+                                    widget.draft?.serviceType == 'car';
+
+                            final currentPersonItems = isCar
+                                ? [
+                                    BookingPersonItem(
+                                      name: isAr
+                                          ? 'إيجار السيارة ($_adultsCount سيارة)'
+                                          : 'Car Rental ($_adultsCount cars)',
+                                      price: adultPrice,
+                                      quantity: _adultsCount,
+                                    ),
+                                  ]
+                                : [
+                                    BookingPersonItem(
+                                      name: isAr
+                                          ? 'البالغين (من 17 سنة فما فوق)'
+                                          : 'Adults (17+ years)',
+                                      price: adultPrice,
+                                      quantity: _adultsCount,
+                                    ),
+                                    if (_childrenCount > 0)
+                                      BookingPersonItem(
+                                        name: isAr
+                                            ? 'الأطفال (أقل من 17 سنة)'
+                                            : 'Children (under 17 years)',
+                                        price: childPrice,
+                                        quantity: _childrenCount,
+                                      ),
+                                  ];
+
+                            _handleAddToCart(
+                              serviceId: serviceId,
+                              serviceType: serviceType,
+                              title: title,
+                              guests: _adultsCount + _childrenCount,
+                              personItems: currentPersonItems,
+                              extraItems: extraItems,
+                              finalTotal: finalTotal,
+                              isAr: isAr,
+                              isDark: isDark,
+                              imageUrl: imageUrl,
+                              location: location,
+                            );
+                          },
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              valueColor:
+                                  AlwaysStoppedAnimation<Color>(Colors.white),
+                            ),
+                          )
+                        : FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                    !isAuthenticated
+                                        ? Icons.login_rounded
+                                        : Icons.add_shopping_cart_rounded,
+                                    size: 20),
+                                const SizedBox(width: 8),
+                                Text(
+                                  !isAuthenticated
+                                      ? (isAr
+                                          ? 'تسجيل الدخول للمتابعة'
+                                          : 'Sign in to Proceed')
+                                      : (isAr
+                                          ? 'إضافة إلى السلة'
+                                          : 'Add to Cart'),
+                                  style: GoogleFonts.cairo(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                    height: 1.25,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
-                      ),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
         ],
       ),

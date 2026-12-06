@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/locale_provider.dart';
+import '../../../core/widgets/saudi_riyal_symbol.dart';
 import '../../../core/widgets/unified_item_card.dart';
 import '../data/museum_repository.dart';
 
@@ -21,8 +22,26 @@ class _MuseumListScreenState extends ConsumerState<MuseumListScreen> {
   RangeValues _priceRange = const RangeValues(0, 500);
   double _minRating = 0.0;
 
-  final List<String> _citiesAr = ['الكل', 'الرياض', 'العُلا', 'جدة التاريخية', 'الدرعية', 'مكة المكرمة', 'المدينة المنورة', 'عسير'];
-  final List<String> _citiesEn = ['All', 'Riyadh', 'AlUla', 'Historic Jeddah', 'Diriyah', 'Makkah', 'Madinah', 'Asir'];
+  final List<String> _citiesAr = [
+    'الكل',
+    'الرياض',
+    'العُلا',
+    'جدة التاريخية',
+    'الدرعية',
+    'مكة المكرمة',
+    'المدينة المنورة',
+    'عسير'
+  ];
+  final List<String> _citiesEn = [
+    'All',
+    'Riyadh',
+    'AlUla',
+    'Historic Jeddah',
+    'Diriyah',
+    'Makkah',
+    'Madinah',
+    'Asir'
+  ];
 
   @override
   void dispose() {
@@ -30,7 +49,8 @@ class _MuseumListScreenState extends ConsumerState<MuseumListScreen> {
     super.dispose();
   }
 
-  void _showFilterSheet(BuildContext context, bool isAr, bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
+  void _showFilterSheet(BuildContext context, bool isAr, bool isDark,
+      Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
     final cities = isAr ? _citiesAr : _citiesEn;
 
     showModalBottomSheet(
@@ -69,7 +89,9 @@ class _MuseumListScreenState extends ConsumerState<MuseumListScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        isAr ? 'تصفية المتاحف والمعالم' : 'Filter Museums & Heritage',
+                        isAr
+                            ? 'تصفية المتاحف والمعالم'
+                            : 'Filter Museums & Heritage',
                         style: GoogleFonts.cairo(
                           fontSize: 17,
                           fontWeight: FontWeight.bold,
@@ -87,7 +109,9 @@ class _MuseumListScreenState extends ConsumerState<MuseumListScreen> {
                         },
                         child: Text(
                           isAr ? 'إعادة ضبط' : 'Reset',
-                          style: GoogleFonts.cairo(color: AppColors.error, fontWeight: FontWeight.bold),
+                          style: GoogleFonts.cairo(
+                              color: AppColors.error,
+                              fontWeight: FontWeight.bold),
                         ),
                       ),
                     ],
@@ -97,14 +121,19 @@ class _MuseumListScreenState extends ConsumerState<MuseumListScreen> {
                   // City Filter
                   Text(
                     isAr ? 'المدينة / الوجهة' : 'City / Destination',
-                    style: GoogleFonts.cairo(fontSize: 14, fontWeight: FontWeight.bold, color: textPrimary),
+                    style: GoogleFonts.cairo(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: textPrimary),
                   ),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: cities.map((city) {
-                      final isSel = _selectedCity == city || (_selectedCity == 'الكل' && city == (isAr ? 'الكل' : 'All'));
+                      final isSel = _selectedCity == city ||
+                          (_selectedCity == 'الكل' &&
+                              city == (isAr ? 'الكل' : 'All'));
                       return ChoiceChip(
                         label: Text(city),
                         selected: isSel,
@@ -113,7 +142,9 @@ class _MuseumListScreenState extends ConsumerState<MuseumListScreen> {
                           setState(() {});
                         },
                         selectedColor: AppColors.primaryMauve,
-                        backgroundColor: isDark ? const Color(0xFF1E1624) : const Color(0xFFECE7EF),
+                        backgroundColor: isDark
+                            ? const Color(0xFF1E1624)
+                            : const Color(0xFFECE7EF),
                         labelStyle: GoogleFonts.cairo(
                           color: isSel ? Colors.white : textMuted,
                           fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
@@ -130,9 +161,12 @@ class _MuseumListScreenState extends ConsumerState<MuseumListScreen> {
                     children: [
                       Text(
                         isAr ? 'نطاق السعر' : 'Price Range',
-                        style: GoogleFonts.cairo(fontSize: 14, fontWeight: FontWeight.bold, color: textPrimary),
+                        style: GoogleFonts.cairo(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: textPrimary),
                       ),
-                      Text(
+                      CurrencyText(
                         '${_priceRange.start.round()} — ${_priceRange.end.round()} ${isAr ? 'ر.س' : 'SAR'}',
                         style: GoogleFonts.cairo(
                           fontSize: 13,
@@ -159,30 +193,40 @@ class _MuseumListScreenState extends ConsumerState<MuseumListScreen> {
                   // Minimum Rating
                   Text(
                     isAr ? 'الحد الأدنى للتقييم' : 'Minimum Rating',
-                    style: GoogleFonts.cairo(fontSize: 14, fontWeight: FontWeight.bold, color: textPrimary),
+                    style: GoogleFonts.cairo(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: textPrimary),
                   ),
                   const SizedBox(height: 8),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [0.0, 3.0, 4.0, 4.5].map((r) {
                       final isSel = _minRating == r;
-                      final label = r == 0.0 ? (isAr ? 'الكل' : 'All') : '$r+ ⭐';
+                      final label =
+                          r == 0.0 ? (isAr ? 'الكل' : 'All') : '$r+ ⭐';
                       return GestureDetector(
                         onTap: () {
                           setModalState(() => _minRating = r);
                           setState(() {});
                         },
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
                           decoration: BoxDecoration(
-                            color: isSel ? AppColors.primaryMauve : (isDark ? const Color(0xFF1E1624) : const Color(0xFFECE7EF)),
+                            color: isSel
+                                ? AppColors.primaryMauve
+                                : (isDark
+                                    ? const Color(0xFF1E1624)
+                                    : const Color(0xFFECE7EF)),
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Text(
                             label,
                             style: GoogleFonts.cairo(
                               color: isSel ? Colors.white : textMuted,
-                              fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
+                              fontWeight:
+                                  isSel ? FontWeight.bold : FontWeight.w500,
                               fontSize: 12.5,
                             ),
                           ),
@@ -199,12 +243,21 @@ class _MuseumListScreenState extends ConsumerState<MuseumListScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.accentGold,
                         foregroundColor: Colors.black,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16)),
                       ),
                       onPressed: () => Navigator.pop(ctx),
-                      child: Text(
-                        isAr ? 'تطبيق الفلاتر' : 'Apply Filters',
-                        style: GoogleFonts.cairo(fontWeight: FontWeight.bold, fontSize: 14.5),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          isAr ? 'تطبيق الفلاتر' : 'Apply Filters',
+                          style: GoogleFonts.cairo(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14.5,
+                              height: 1.25),
+                        ),
                       ),
                     ),
                   ),
@@ -227,8 +280,10 @@ class _MuseumListScreenState extends ConsumerState<MuseumListScreen> {
     final bg = isDark ? AppColors.darkBackground : AppColors.lightBackground;
     final cardBg = isDark ? AppColors.darkCard : AppColors.lightCard;
     final cardBorder = isDark ? AppColors.darkBorder : AppColors.lightBorder;
-    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final textMuted = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textPrimary =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textMuted =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
     final inputBg = isDark ? const Color(0xFF191222) : const Color(0xFFF7F4F9);
 
     return Scaffold(
@@ -237,8 +292,18 @@ class _MuseumListScreenState extends ConsumerState<MuseumListScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new, color: textPrimary, size: 20),
-          onPressed: () => context.pop(),
+          icon: Icon(
+            isAr ? Icons.arrow_back_ios_new_rounded : Icons.arrow_back_ios_new_rounded,
+            color: textPrimary,
+            size: 20,
+          ),
+          onPressed: () {
+            if (Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            } else {
+              context.go('/home');
+            }
+          },
         ),
         title: Text(
           isAr ? 'المتاحف والمعالم التراثية' : 'Museums & Heritage Sites',
@@ -266,16 +331,24 @@ class _MuseumListScreenState extends ConsumerState<MuseumListScreen> {
                     ),
                     child: TextField(
                       controller: _searchController,
-                      onChanged: (val) => setState(() => _searchQuery = val.trim()),
+                      onChanged: (val) =>
+                          setState(() => _searchQuery = val.trim()),
                       cursorColor: AppColors.primaryMauve,
-                      style: GoogleFonts.cairo(color: textPrimary, fontSize: 14),
+                      style:
+                          GoogleFonts.cairo(color: textPrimary, fontSize: 14),
                       decoration: InputDecoration(
-                        hintText: isAr ? 'ابحث عن متحف أو معلم تراثي...' : 'Search museum or heritage site...',
-                        hintStyle: GoogleFonts.cairo(color: textMuted.withValues(alpha: 0.7), fontSize: 13),
-                        prefixIcon: const Icon(Icons.search, color: AppColors.primaryMauve, size: 22),
+                        hintText: isAr
+                            ? 'ابحث عن متحف أو معلم تراثي...'
+                            : 'Search museum or heritage site...',
+                        hintStyle: GoogleFonts.cairo(
+                            color: textMuted.withValues(alpha: 0.7),
+                            fontSize: 13),
+                        prefixIcon: const Icon(Icons.search,
+                            color: AppColors.primaryMauve, size: 22),
                         suffixIcon: _searchQuery.isNotEmpty
                             ? IconButton(
-                                icon: Icon(Icons.clear, color: textMuted, size: 18),
+                                icon: Icon(Icons.clear,
+                                    color: textMuted, size: 18),
                                 onPressed: () {
                                   _searchController.clear();
                                   setState(() => _searchQuery = '');
@@ -283,23 +356,29 @@ class _MuseumListScreenState extends ConsumerState<MuseumListScreen> {
                               )
                             : null,
                         border: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 14),
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 10),
                 GestureDetector(
-                  onTap: () => _showFilterSheet(context, isAr, isDark, cardBg, cardBorder, textPrimary, textMuted),
+                  onTap: () => _showFilterSheet(context, isAr, isDark, cardBg,
+                      cardBorder, textPrimary, textMuted),
                   child: Container(
                     height: 50,
                     width: 50,
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF281C30) : const Color(0xFFEDE6F2),
+                      color: isDark
+                          ? const Color(0xFF281C30)
+                          : const Color(0xFFEDE6F2),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.primaryMauve.withValues(alpha: 0.3)),
+                      border: Border.all(
+                          color: AppColors.primaryMauve.withValues(alpha: 0.3)),
                     ),
-                    child: const Icon(Icons.tune_rounded, color: AppColors.primaryMauve, size: 22),
+                    child: const Icon(Icons.tune_rounded,
+                        color: AppColors.primaryMauve, size: 22),
                   ),
                 ),
               ],
@@ -313,29 +392,104 @@ class _MuseumListScreenState extends ConsumerState<MuseumListScreen> {
                 final filtered = museums.where((m) {
                   if (_searchQuery.isNotEmpty) {
                     final q = _searchQuery.toLowerCase();
-                    final matches = m.title.toLowerCase().contains(q) || (m.locationName?.toLowerCase().contains(q) ?? false);
+                    final matches = m.title.toLowerCase().contains(q) ||
+                        (m.locationName?.toLowerCase().contains(q) ?? false);
                     if (!matches) return false;
                   }
-                  if (m.price < _priceRange.start || m.price > _priceRange.end) return false;
+                  if (m.price < _priceRange.start || m.price > _priceRange.end)
+                    return false;
                   if (m.rating < _minRating) return false;
                   if (_selectedCity != 'الكل' && _selectedCity != 'All') {
-                    if (m.locationName != null && !m.locationName!.contains(_selectedCity)) return false;
+                    if (m.locationName != null &&
+                        !m.locationName!.contains(_selectedCity)) return false;
                   }
                   return true;
                 }).toList();
 
                 if (filtered.isEmpty) {
+                  final isSearchOrFilter = _searchQuery.isNotEmpty ||
+                      (_selectedCity != 'الكل' && _selectedCity != 'All');
                   return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.museum_outlined, color: textMuted, size: 54),
-                        const SizedBox(height: 14),
-                        Text(
-                          isAr ? 'لا توجد متاحف مطابقة للبحث' : 'No museums matching your search',
-                          style: GoogleFonts.cairo(fontSize: 15, fontWeight: FontWeight.bold, color: textPrimary),
-                        ),
-                      ],
+                    child: Padding(
+                      padding: const EdgeInsets.all(32.0),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color:
+                                  AppColors.primaryMauve.withValues(alpha: 0.1),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.account_balance_outlined,
+                                color: AppColors.primaryMauve, size: 48),
+                          ),
+                          const SizedBox(height: 18),
+                          Text(
+                            isSearchOrFilter
+                                ? (isAr
+                                    ? 'لا توجد متاحف مطابقة لمعايير البحث'
+                                    : 'No museums matching your search')
+                                : (isAr
+                                    ? 'المتاحف والمعالم الثقافية'
+                                    : 'Museums & Landmarks'),
+                            style: GoogleFonts.cairo(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: textPrimary),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            isSearchOrFilter
+                                ? (isAr
+                                    ? 'جرب البحث بكلمات أخرى أو اختر مدينة مختلفة'
+                                    : 'Try searching with different terms')
+                                : (isAr
+                                    ? 'سيتم إدراج المتاحف والمعالم قريباً، يمكنك استكشاف المسارات والتجارب السياحية المتاحة حالياً'
+                                    : 'Museums will be added soon. Explore our top tourist trails.'),
+                            style: GoogleFonts.cairo(
+                                fontSize: 13, color: textMuted, height: 1.5),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 22),
+                          ElevatedButton(
+                            onPressed: () {
+                              if (isSearchOrFilter) {
+                                setState(() {
+                                  _searchController.clear();
+                                  _searchQuery = '';
+                                  _selectedCity = isAr ? 'الكل' : 'All';
+                                });
+                              } else {
+                                context.push('/trails');
+                              }
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primaryMauve,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 20, vertical: 8),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14)),
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                isSearchOrFilter
+                                    ? (isAr ? 'إعادة ضبط البحث' : 'Reset Search')
+                                    : (isAr
+                                        ? 'استكشف الجولات السياحية'
+                                        : 'Explore Trails'),
+                                style: GoogleFonts.cairo(
+                                    fontWeight: FontWeight.bold,
+                                    height: 1.25),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 }
@@ -343,13 +497,15 @@ class _MuseumListScreenState extends ConsumerState<MuseumListScreen> {
                 return ListView.separated(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
                   itemCount: filtered.length,
-                  separatorBuilder: (context, index) => const SizedBox(height: 12),
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: 12),
                   itemBuilder: (context, index) {
                     final museum = filtered[index];
                     return UnifiedItemCard(
                       title: museum.title,
                       imageUrl: museum.imageUrl,
-                      locationName: museum.locationName ?? (isAr ? 'المملكة العربية السعودية' : 'Saudi Arabia'),
+                      locationName: museum.locationName ??
+                          (isAr ? 'المملكة العربية السعودية' : 'Saudi Arabia'),
                       rating: museum.rating,
                       price: museum.formattedPrice,
                       accentColor: AppColors.primaryMauve,
@@ -366,7 +522,9 @@ class _MuseumListScreenState extends ConsumerState<MuseumListScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      isAr ? 'تعذر تحميل قائمة المتاحف' : 'Failed to load museums',
+                      isAr
+                          ? 'تعذر تحميل قائمة المتاحف'
+                          : 'Failed to load museums',
                       style: GoogleFonts.cairo(color: textMuted, fontSize: 14),
                     ),
                     const SizedBox(height: 10),
@@ -374,7 +532,9 @@ class _MuseumListScreenState extends ConsumerState<MuseumListScreen> {
                       onPressed: () => ref.refresh(museumsListProvider),
                       child: Text(
                         isAr ? 'إعادة المحاولة' : 'Retry',
-                        style: GoogleFonts.cairo(color: AppColors.accentGold, fontWeight: FontWeight.bold),
+                        style: GoogleFonts.cairo(
+                            color: AppColors.accentGold,
+                            fontWeight: FontWeight.bold),
                       ),
                     ),
                   ],

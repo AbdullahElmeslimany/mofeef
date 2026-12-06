@@ -61,11 +61,15 @@ class AppTheme {
           backgroundColor: AppColors.primaryMauve,
           foregroundColor: Colors.white,
           elevation: 0,
+          minimumSize: const Size(64, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          alignment: Alignment.center,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           textStyle: GoogleFonts.cairo(
-            fontSize: 14,
+            fontSize: 14.5,
             fontWeight: FontWeight.bold,
+            height: 1.25,
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
@@ -75,11 +79,15 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primaryMauveLight,
           side: const BorderSide(color: AppColors.primaryMauve, width: 1.2),
+          minimumSize: const Size(64, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          alignment: Alignment.center,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           textStyle: GoogleFonts.cairo(
-            fontSize: 14,
+            fontSize: 14.5,
             fontWeight: FontWeight.bold,
+            height: 1.25,
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
@@ -185,11 +193,15 @@ class AppTheme {
           backgroundColor: AppColors.primaryMauve,
           foregroundColor: Colors.white,
           elevation: 0,
+          minimumSize: const Size(64, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          alignment: Alignment.center,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           textStyle: GoogleFonts.cairo(
-            fontSize: 14,
+            fontSize: 14.5,
             fontWeight: FontWeight.bold,
+            height: 1.25,
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
@@ -199,11 +211,15 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primaryMauve,
           side: const BorderSide(color: AppColors.primaryMauve, width: 1.2),
+          minimumSize: const Size(64, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          alignment: Alignment.center,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           textStyle: GoogleFonts.cairo(
-            fontSize: 14,
+            fontSize: 14.5,
             fontWeight: FontWeight.bold,
+            height: 1.25,
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),

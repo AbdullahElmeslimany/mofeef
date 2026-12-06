@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:modeef/core/network/api_endpoints.dart';
 import 'package:share_plus/share_plus.dart';
 
 class ShareHelper {
@@ -24,7 +25,7 @@ class ShareHelper {
         _ => 'tour',
       };
 
-      final webUrl = 'https://staging.modeef-e.com/ar/$typePath/$id';
+      final webUrl = '${ApiEndpoints.baseUrlB}/ar/$typePath/$id';
       final appDeepLink = 'modeef://$typePath/$id';
 
       final buffer = StringBuffer();

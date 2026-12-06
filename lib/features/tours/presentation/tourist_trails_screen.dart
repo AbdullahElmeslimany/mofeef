@@ -4,28 +4,30 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/locale_provider.dart';
+import '../../../core/widgets/saudi_riyal_symbol.dart';
 import '../../../core/widgets/unified_item_card.dart';
 import '../data/models/tour_model.dart';
 import '../data/repositories/tour_repository.dart';
 
 // Provider specifically for tourist trails (category 1)
-final touristTrailsProvider = FutureProvider.family<List<TourModel>, String?>((ref, search) async {
+final touristTrailsProvider =
+    FutureProvider.family<List<TourModel>, String?>((ref, search) async {
   return ref.watch(tourRepositoryProvider).searchTours(
-    search: search,
-    categoryId: 1, // Tourist routes
-  );
+        search: search,
+      );
 });
 
 class TouristTrailsScreen extends ConsumerStatefulWidget {
   const TouristTrailsScreen({super.key});
 
   @override
-  ConsumerState<TouristTrailsScreen> createState() => _TouristTrailsScreenState();
+  ConsumerState<TouristTrailsScreen> createState() =>
+      _TouristTrailsScreenState();
 }
 
 class _TouristTrailsScreenState extends ConsumerState<TouristTrailsScreen> {
   final _searchController = TextEditingController();
-  RangeValues _priceRange = const RangeValues(0, 1000);
+  RangeValues _priceRange = const RangeValues(0, 10000);
   double _minRating = 0.0;
 
   @override
@@ -34,7 +36,8 @@ class _TouristTrailsScreenState extends ConsumerState<TouristTrailsScreen> {
     super.dispose();
   }
 
-  void _openFilterModal(BuildContext context, bool isAr, bool isDark, Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
+  void _openFilterModal(BuildContext context, bool isAr, bool isDark,
+      Color cardBg, Color cardBorder, Color textPrimary, Color textMuted) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -59,7 +62,9 @@ class _TouristTrailsScreenState extends ConsumerState<TouristTrailsScreen> {
                   child: Container(
                     width: 44,
                     height: 4,
-                    decoration: BoxDecoration(color: cardBorder, borderRadius: BorderRadius.circular(2)),
+                    decoration: BoxDecoration(
+                        color: cardBorder,
+                        borderRadius: BorderRadius.circular(2)),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -67,7 +72,7 @@ class _TouristTrailsScreenState extends ConsumerState<TouristTrailsScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      isAr ? 'تصفية المسارات السياحية' : 'Filter Tourist Trails',
+                      isAr ? 'تصفية الجولات السياحية' : 'Filter Tourist Trails',
                       style: GoogleFonts.cairo(
                         fontSize: 17,
                         fontWeight: FontWeight.bold,
@@ -77,14 +82,16 @@ class _TouristTrailsScreenState extends ConsumerState<TouristTrailsScreen> {
                     TextButton(
                       onPressed: () {
                         setModalState(() {
-                          _priceRange = const RangeValues(0, 1000);
+                          _priceRange = const RangeValues(0, 10000);
                           _minRating = 0.0;
                         });
                         setState(() {});
                       },
                       child: Text(
                         isAr ? 'إعادة ضبط' : 'Reset All',
-                        style: GoogleFonts.cairo(color: AppColors.error, fontWeight: FontWeight.bold),
+                        style: GoogleFonts.cairo(
+                            color: AppColors.error,
+                            fontWeight: FontWeight.bold),
                       ),
                     ),
                   ],
@@ -97,9 +104,12 @@ class _TouristTrailsScreenState extends ConsumerState<TouristTrailsScreen> {
                   children: [
                     Text(
                       isAr ? 'نطاق السعر' : 'Price Range',
-                      style: GoogleFonts.cairo(fontSize: 14, fontWeight: FontWeight.bold, color: textPrimary),
+                      style: GoogleFonts.cairo(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: textPrimary),
                     ),
-                    Text(
+                    CurrencyText(
                       '${_priceRange.start.round()} — ${_priceRange.end.round()} ${isAr ? 'ر.س' : 'SAR'}',
                       style: GoogleFonts.cairo(
                         fontSize: 13,
@@ -112,7 +122,7 @@ class _TouristTrailsScreenState extends ConsumerState<TouristTrailsScreen> {
                 RangeSlider(
                   values: _priceRange,
                   min: 0,
-                  max: 1000,
+                  max: 10000,
                   divisions: 20,
                   activeColor: AppColors.primaryMauve,
                   inactiveColor: cardBorder,
@@ -126,7 +136,10 @@ class _TouristTrailsScreenState extends ConsumerState<TouristTrailsScreen> {
                 // Minimum Rating
                 Text(
                   isAr ? 'الحد الأدنى للتقييم' : 'Minimum Rating',
-                  style: GoogleFonts.cairo(fontSize: 14, fontWeight: FontWeight.bold, color: textPrimary),
+                  style: GoogleFonts.cairo(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: textPrimary),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -140,16 +153,22 @@ class _TouristTrailsScreenState extends ConsumerState<TouristTrailsScreen> {
                         setState(() {});
                       },
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 8),
                         decoration: BoxDecoration(
-                          color: isSel ? AppColors.primaryMauve : (isDark ? const Color(0xFF1E1624) : const Color(0xFFECE7EF)),
+                          color: isSel
+                              ? AppColors.primaryMauve
+                              : (isDark
+                                  ? const Color(0xFF1E1624)
+                                  : const Color(0xFFECE7EF)),
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: Text(
                           label,
                           style: GoogleFonts.cairo(
                             color: isSel ? Colors.white : textMuted,
-                            fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
+                            fontWeight:
+                                isSel ? FontWeight.bold : FontWeight.w500,
                             fontSize: 12.5,
                           ),
                         ),
@@ -166,12 +185,21 @@ class _TouristTrailsScreenState extends ConsumerState<TouristTrailsScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.accentGold,
                       foregroundColor: Colors.black,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 8),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16)),
                     ),
                     onPressed: () => Navigator.pop(ctx),
-                    child: Text(
-                      isAr ? 'تطبيق الفلاتر' : 'Apply Filters',
-                      style: GoogleFonts.cairo(fontWeight: FontWeight.bold, fontSize: 14.5),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        isAr ? 'تطبيق الفلاتر' : 'Apply Filters',
+                        style: GoogleFonts.cairo(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14.5,
+                            height: 1.25),
+                      ),
                     ),
                   ),
                 ),
@@ -185,7 +213,8 @@ class _TouristTrailsScreenState extends ConsumerState<TouristTrailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final trailsAsync = ref.watch(touristTrailsProvider(_searchController.text));
+    final trailsAsync =
+        ref.watch(touristTrailsProvider(_searchController.text));
     final currentLocale = ref.watch(localeProvider);
     final isAr = currentLocale.languageCode == 'ar';
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -193,8 +222,10 @@ class _TouristTrailsScreenState extends ConsumerState<TouristTrailsScreen> {
     final bg = isDark ? AppColors.darkBackground : AppColors.lightBackground;
     final cardBg = isDark ? AppColors.darkCard : AppColors.lightCard;
     final cardBorder = isDark ? AppColors.darkBorder : AppColors.lightBorder;
-    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final textMuted = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textPrimary =
+        isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textMuted =
+        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
     final inputBg = isDark ? const Color(0xFF191222) : const Color(0xFFF7F4F9);
 
     return Scaffold(
@@ -203,11 +234,23 @@ class _TouristTrailsScreenState extends ConsumerState<TouristTrailsScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new, color: textPrimary, size: 20),
-          onPressed: () => context.pop(),
+          icon: Icon(
+            isAr
+                ? Icons.arrow_back_ios_new_rounded
+                : Icons.arrow_back_ios_new_rounded,
+            color: textPrimary,
+            size: 20,
+          ),
+          onPressed: () {
+            if (Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            } else {
+              context.go('/home');
+            }
+          },
         ),
         title: Text(
-          isAr ? 'المسارات السياحية' : 'Tourist Trails & Routes',
+          isAr ? 'الجولات السياحية' : 'Tourist Trails & Routes',
           style: GoogleFonts.cairo(
             color: textPrimary,
             fontSize: 18,
@@ -234,35 +277,49 @@ class _TouristTrailsScreenState extends ConsumerState<TouristTrailsScreen> {
                       controller: _searchController,
                       onChanged: (_) => setState(() {}),
                       cursorColor: AppColors.primaryMauve,
-                      style: GoogleFonts.cairo(color: textPrimary, fontSize: 14),
+                      style:
+                          GoogleFonts.cairo(color: textPrimary, fontSize: 14),
                       decoration: InputDecoration(
-                        hintText: isAr ? 'ابحث عن مسار سياحي (مثل صلح الحديبية)...' : 'Search trail (e.g. Al-Hudaybiyyah)...',
-                        hintStyle: GoogleFonts.cairo(color: textMuted.withValues(alpha: 0.7), fontSize: 13),
-                        prefixIcon: const Icon(Icons.search, color: AppColors.primaryMauve, size: 22),
+                        hintText: isAr
+                            ? 'ابحث عن مسار سياحي (مثل صلح الحديبية)...'
+                            : 'Search trail (e.g. Al-Hudaybiyyah)...',
+                        hintStyle: GoogleFonts.cairo(
+                            color: textMuted.withValues(alpha: 0.7),
+                            fontSize: 13),
+                        prefixIcon: const Icon(Icons.search,
+                            color: AppColors.primaryMauve, size: 22),
                         suffixIcon: _searchController.text.isNotEmpty
                             ? IconButton(
-                                icon: Icon(Icons.clear, color: textMuted, size: 18),
-                                onPressed: () => setState(() => _searchController.clear()),
+                                icon: Icon(Icons.clear,
+                                    color: textMuted, size: 18),
+                                onPressed: () =>
+                                    setState(() => _searchController.clear()),
                               )
                             : null,
                         border: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 14),
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 10),
                 GestureDetector(
-                  onTap: () => _openFilterModal(context, isAr, isDark, cardBg, cardBorder, textPrimary, textMuted),
+                  onTap: () => _openFilterModal(context, isAr, isDark, cardBg,
+                      cardBorder, textPrimary, textMuted),
                   child: Container(
                     height: 50,
                     width: 50,
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF281C30) : const Color(0xFFEDE6F2),
+                      color: isDark
+                          ? const Color(0xFF281C30)
+                          : const Color(0xFFEDE6F2),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.primaryMauve.withValues(alpha: 0.3)),
+                      border: Border.all(
+                          color: AppColors.primaryMauve.withValues(alpha: 0.3)),
                     ),
-                    child: const Icon(Icons.tune_rounded, color: AppColors.primaryMauve, size: 22),
+                    child: const Icon(Icons.tune_rounded,
+                        color: AppColors.primaryMauve, size: 22),
                   ),
                 ),
               ],
@@ -274,11 +331,16 @@ class _TouristTrailsScreenState extends ConsumerState<TouristTrailsScreen> {
             child: trailsAsync.when(
               data: (trails) {
                 final filtered = trails.where((t) {
-                  final matchesPrice = t.priceNumeric >= _priceRange.start && t.priceNumeric <= _priceRange.end;
+                  final matchesPrice = t.priceNumeric >= _priceRange.start &&
+                      t.priceNumeric <= _priceRange.end;
                   final matchesRating = t.rating >= _minRating;
                   final matchesSearch = _searchController.text.isEmpty ||
-                      t.title.toLowerCase().contains(_searchController.text.toLowerCase()) ||
-                      t.description.toLowerCase().contains(_searchController.text.toLowerCase());
+                      t.title
+                          .toLowerCase()
+                          .contains(_searchController.text.toLowerCase()) ||
+                      t.description
+                          .toLowerCase()
+                          .contains(_searchController.text.toLowerCase());
                   return matchesPrice && matchesRating && matchesSearch;
                 }).toList();
 
@@ -290,8 +352,13 @@ class _TouristTrailsScreenState extends ConsumerState<TouristTrailsScreen> {
                         Icon(Icons.alt_route, color: textMuted, size: 54),
                         const SizedBox(height: 14),
                         Text(
-                          isAr ? 'لا توجد مسارات مطابقة لمعايير البحث' : 'No trails found',
-                          style: GoogleFonts.cairo(fontSize: 15, fontWeight: FontWeight.bold, color: textPrimary),
+                          isAr
+                              ? 'لا توجد مسارات مطابقة لمعايير البحث'
+                              : 'No trails found',
+                          style: GoogleFonts.cairo(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: textPrimary),
                         ),
                       ],
                     ),
@@ -307,9 +374,11 @@ class _TouristTrailsScreenState extends ConsumerState<TouristTrailsScreen> {
                     return UnifiedItemCard(
                       title: trail.title,
                       imageUrl: trail.imageUrl,
-                      locationName: trail.locationName ?? (isAr ? 'المملكة العربية السعودية' : 'Saudi Arabia'),
+                      locationName: trail.locationName ??
+                          (isAr ? 'المملكة العربية السعودية' : 'Saudi Arabia'),
                       rating: trail.rating,
-                      price: '${trail.priceNumeric.toStringAsFixed(0)} ${isAr ? 'ر.س' : 'SAR'}',
+                      price:
+                          '${trail.priceNumeric.toStringAsFixed(0)} ${isAr ? 'ر.س' : 'SAR'}',
                       accentColor: AppColors.primaryMauve,
                       onTap: () => context.push('/tour/${trail.id}'),
                     );
@@ -324,15 +393,20 @@ class _TouristTrailsScreenState extends ConsumerState<TouristTrailsScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      isAr ? 'تعذر تحميل المسارات السياحية' : 'Failed to load trails',
+                      isAr
+                          ? 'تعذر تحميل الجولات السياحية'
+                          : 'Failed to load trails',
                       style: GoogleFonts.cairo(color: textMuted, fontSize: 14),
                     ),
                     const SizedBox(height: 10),
                     TextButton(
-                      onPressed: () => ref.refresh(touristTrailsProvider(_searchController.text)),
+                      onPressed: () => ref.refresh(
+                          touristTrailsProvider(_searchController.text)),
                       child: Text(
                         isAr ? 'إعادة المحاولة' : 'Retry',
-                        style: GoogleFonts.cairo(color: AppColors.accentGold, fontWeight: FontWeight.bold),
+                        style: GoogleFonts.cairo(
+                            color: AppColors.accentGold,
+                            fontWeight: FontWeight.bold),
                       ),
                     ),
                   ],

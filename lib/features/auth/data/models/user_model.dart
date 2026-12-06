@@ -36,19 +36,25 @@ class UserModel {
   }
 
   factory UserModel.fromJson(Map<String, dynamic> json, {String? fallbackToken}) {
+    final nestedUser = json['user'] is Map
+        ? Map<String, dynamic>.from(json['user'] as Map)
+        : null;
+    final nestedData = json['data'] is Map
+        ? Map<String, dynamic>.from(json['data'] as Map)
+        : null;
+
     // 1. Extract token (could be at root or in nested object)
     final token = json['access_token']?.toString() ??
         json['token']?.toString() ??
-        json['user']?['token']?.toString() ??
-        json['data']?['token']?.toString() ??
+        nestedUser?['token']?.toString() ??
+        nestedData?['token']?.toString() ??
         fallbackToken;
 
     // 2. Extract user data map
-    dynamic rawData = json['user'] ?? json['data'] ?? json;
-    if (rawData is Map<String, dynamic> && rawData.containsKey('user') && rawData['user'] is Map) {
-      rawData = rawData['user'];
+    Map<String, dynamic> data = nestedUser ?? nestedData ?? json;
+    if (data['user'] is Map) {
+      data = Map<String, dynamic>.from(data['user'] as Map);
     }
-    final Map<String, dynamic> data = rawData is Map<String, dynamic> ? rawData : json;
 
     final idVal = data['id'] ?? json['id'];
     final id = idVal is int ? idVal : (int.tryParse(idVal?.toString() ?? '0') ?? 0);

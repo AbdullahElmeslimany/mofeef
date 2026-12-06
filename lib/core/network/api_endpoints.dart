@@ -2,9 +2,12 @@ class ApiEndpoints {
   ApiEndpoints._();
 
   // Base URL (Laravel API)
-  static const String baseUrl = 'https://staging.modeef-e.com/api';
+  static const String baseUrlB = 'https://modeef-e.com';
+  // static const String baseUrlB = 'https://staging.modeef-e.com';
 
-  // ==================== 1. AUTH ====================
+  static const String baseUrl = '$baseUrlB/api';
+
+  // ==================== 1. AUTH (EMAIL & PHONE OTP) ====================
   static const String register = '/auth/register';
   static const String login = '/auth/login';
   static const String me = '/auth/me';
@@ -16,6 +19,9 @@ class ApiEndpoints {
   static const String resetPassword = '/reset-password';
   static const String verifyEmail = '/auth/email/verify';
   static const String resendVerification = '/auth/email/resend';
+  static const String phoneOtpSend = '/v1/auth/phone/otp/send';
+  static const String phoneLogin = '/v1/auth/phone/login';
+  static const String phoneRegister = '/v1/auth/phone/register';
 
   // ==================== 2. ACCOUNT & MEDIA ====================
   static const String currentUser = '/user';
@@ -62,6 +68,8 @@ class ApiEndpoints {
   static const String guideSearch = '/guide/search';
   static const String guideFilters = '/guide/filters';
   static String guideDetail(dynamic id) => '/guide/detail/$id';
+  static String guideMuseums(dynamic id, {int page = 1}) =>
+      '/guide/detail/$id/museums?page=$page';
 
   // ==================== 8. CARS ====================
   static const String carSearch = '/car/search';
@@ -102,6 +110,10 @@ class ApiEndpoints {
   static String bookingDetail(String code) => '/booking/$code';
   static String checkBookingStatus(String code) =>
       '/booking/$code/check-status';
+  static String bookingCheckoutPage(String code) => '/booking/$code/checkout';
+  static String bookingThankYou(String code) => '/booking/$code/thankyou';
+  static String bookingConfirm(String gateway) => '/booking/confirm/$gateway';
+  static String bookingCancel(String gateway) => '/booking/cancel/$gateway';
 
   // ==================== 13. CART & SHOP ORDERS ====================
   static const String cart = '/cart';
@@ -110,5 +122,7 @@ class ApiEndpoints {
   static const String removeCartItem = '/cart/remove';
   static const String cartCheckout = '/cart/checkout';
   static String orderDetail(String id) => '/cart-order/$id';
+  static String cancelCartOrder(String code) => '/cart-order/$code/cancel';
+  static String payAgainCartOrder(String code) => '/cart-order/$code/pay-again';
   static const String myOrders = '/my-orders';
 }

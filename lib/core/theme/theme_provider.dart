@@ -10,7 +10,7 @@ final themeModeProvider =
 class ThemeModeNotifier extends StateNotifier<ThemeMode> {
   static const _key = 'app_theme_mode';
 
-  ThemeModeNotifier() : super(ThemeMode.dark) {
+  ThemeModeNotifier() : super(ThemeMode.light) {
     _loadTheme();
   }
 
@@ -18,12 +18,12 @@ class ThemeModeNotifier extends StateNotifier<ThemeMode> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final value = prefs.getString(_key);
-      if (value == 'light') {
-        state = ThemeMode.light;
+      if (value == 'dark') {
+        state = ThemeMode.dark;
       } else if (value == 'system') {
         state = ThemeMode.system;
       } else {
-        state = ThemeMode.dark;
+        state = ThemeMode.light;
       }
     } catch (_) {}
   }

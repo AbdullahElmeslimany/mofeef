@@ -8,6 +8,7 @@ import '../../core/localization/locale_provider.dart';
 import '../../core/widgets/custom_button.dart';
 import '../auth/auth_provider.dart';
 import '../auth/data/models/user_model.dart';
+import '../auth/widgets/country_code_picker.dart';
 
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
@@ -22,15 +23,25 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   late TextEditingController _emailController;
   late TextEditingController _phoneController;
   late TextEditingController _cityController;
+  CountryCodeModel _selectedCountry = kDefaultCountry;
   bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
     final user = ref.read(authProvider).user;
+    final initialPhone = user?.phone ?? '';
+    _selectedCountry = findCountryByPhone(initialPhone);
+    var cleanDigits = initialPhone.replaceAll(RegExp(r'\D'), '');
+    final dialDigits = _selectedCountry.dialCode.replaceAll('+', '');
+    if (cleanDigits.startsWith(dialDigits)) {
+      cleanDigits = cleanDigits.substring(dialDigits.length);
+    }
+    if (cleanDigits.startsWith('0')) cleanDigits = cleanDigits.substring(1);
+
     _nameController = TextEditingController(text: user?.displayName ?? '');
     _emailController = TextEditingController(text: user?.email ?? '');
-    _phoneController = TextEditingController(text: user?.phone ?? '');
+    _phoneController = TextEditingController(text: cleanDigits);
     _cityController = TextEditingController(text: isArLocale ? 'الرياض' : 'Riyadh');
   }
 
@@ -51,11 +62,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     setState(() => _isSaving = true);
     try {
       final currentUser = ref.read(authProvider).user;
+      final rawPhone = _phoneController.text.trim();
+      final formattedPhone = rawPhone.isNotEmpty
+          ? normalizePhoneNumber(rawPhone, _selectedCountry)
+          : '';
+
       final updatedUser = UserModel(
         id: currentUser?.id ?? 1,
         name: _nameController.text.trim(),
         email: _emailController.text.trim(),
-        phone: _phoneController.text.trim(),
+        phone: formattedPhone,
         avatarUrl: currentUser?.avatarUrl,
         token: currentUser?.token,
       );
@@ -128,7 +144,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               color: textPrimary,
               size: 20,
             ),
-            onPressed: () => context.pop(),
+            onPressed: () {
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              } else if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go('/home');
+              }
+            },
           ),
           title: Text(
             isAr ? 'البيانات الشخصية' : 'Personal Details',
@@ -199,16 +223,22 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                       backgroundColor: AppColors.primaryMauve,
                       foregroundColor: Colors.white,
                       elevation: 0,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 8),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),
                     ),
                     icon: const Icon(Icons.login_rounded, size: 20),
-                    label: Text(
-                      isAr ? 'تسجيل الدخول الآن' : 'Sign In Now',
-                      style: GoogleFonts.cairo(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14.5,
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        isAr ? 'تسجيل الدخول الآن' : 'Sign In Now',
+                        style: GoogleFonts.cairo(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14.5,
+                          height: 1.25,
+                        ),
                       ),
                     ),
                     onPressed: () => context.push('/login'),
@@ -218,7 +248,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
                 // Secondary Button: Back
                 TextButton(
-                  onPressed: () => context.pop(),
+                  onPressed: () {
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              } else if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go('/home');
+              }
+            },
                   child: Text(
                     isAr ? 'الرجوع إلى حسابي' : 'Back to Profile',
                     style: GoogleFonts.cairo(
@@ -342,14 +380,18 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     ),
                     const SizedBox(height: 14),
 
-                    _buildField(
+                    PhoneInputField(
                       controller: _phoneController,
                       label: isAr ? 'رقم الجوال' : 'Phone Number',
-                      icon: Icons.phone_android_rounded,
-                      inputBg: inputBg,
+                      isAr: isAr,
+                      isDark: isDark,
                       cardBorder: cardBorder,
+                      inputBg: inputBg,
                       textPrimary: textPrimary,
                       textMuted: textMuted,
+                      selectedCountry: _selectedCountry,
+                      onCountryChanged: (c) =>
+                          setState(() => _selectedCountry = c),
                     ),
                     const SizedBox(height: 14),
 
